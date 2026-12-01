@@ -33,6 +33,14 @@ func (e evaluationsEnMemoire) Moyenne(_ context.Context, identifiant string) (fl
 	return 0, 0, nil
 }
 
+func (e evaluationsEnMemoire) ParCible(_ context.Context, cible string, _ int, _ string) (domain.PageEvaluations, error) {
+	page := domain.PageEvaluations{Evaluations: []domain.Evaluation{}}
+	if note, ok := e.notes[cible]; ok {
+		page.Evaluations = append(page.Evaluations, domain.Evaluation{Cible: cible, Note: int(note)})
+	}
+	return page, nil
+}
+
 // bancEvaluations : tous les cas câblés sur la même base SQLite, comme dans cmd/wasalni.
 func bancEvaluations(t *testing.T) (*httptest.Server, *sql.DB) {
 	t.Helper()
@@ -53,6 +61,7 @@ func bancEvaluations(t *testing.T) (*httptest.Server, *sql.DB) {
 		Details:          application.NouveauConsulterTrajet(trajets, profils, evaluations),
 		Reservations:     application.NouveauReserverPlace(trajets, reservations, notificateurMuet{}),
 		Evaluations:      application.NouveauEvaluerParticipant(trajets, reservations, evaluations),
+		AvisRecus:        application.NouveauVoirAvisRecus(profils, evaluations),
 	}))
 	t.Cleanup(serveur.Close)
 	return serveur, db

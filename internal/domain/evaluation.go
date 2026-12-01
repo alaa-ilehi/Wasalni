@@ -46,3 +46,10 @@ func (e Evaluation) Valider() error {
 	}
 	return nil
 }
+
+// PageEvaluations : une page d'avis reçus et le curseur de la suivante.
+// CurseurSuivant est vide quand la page est la dernière.
+type PageEvaluations struct {
+	Evaluations    []Evaluation
+	CurseurSuivant string
+}

@@ -54,6 +54,71 @@ RETURNING created_at`
 	return evaluation, nil
 }
 
+// limiteAvisParDefaut : taille d'une page d'avis quand le client ne demande pas de limite.
+const limiteAvisParDefaut = 50
+
+// ParCible liste les avis reçus par un utilisateur, du plus ancien au plus récent.
+// Le curseur est celui de la recherche : base64url de <horodatage>|<identifiant>.
+func (r *EvaluationRepository) ParCible(ctx context.Context, cible string, limite int, apres string) (domain.PageEvaluations, error) {
+	if limite <= 0 {
+		limite = limiteAvisParDefaut
+	}
+	requete := `
+SELECT id, ride_id, evaluator, target, score, comment, created_at
+FROM ratings WHERE target = ?`
+	arguments := []any{cible}
+	if apres != "" {
+		horodatage, identifiant, err := decoderCurseur(apres)
+		if err != nil {
+			return domain.PageEvaluations{}, err
+		}
+		if _, err := time.Parse(time.RFC3339, horodatage); err != nil {
+			return domain.PageEvaluations{}, domain.ErrCurseurInvalide
+		}
+		requete += ` AND (created_at > ? OR (created_at = ? AND id > ?))`
+		arguments = append(arguments, horodatage, horodatage, identifiant)
+	}
+	// Une ligne de plus que demandé : sa présence dit s'il reste une page, sans requête de comptage.
+	requete += ` ORDER BY created_at ASC, id ASC LIMIT ?`
+	arguments = append(arguments, limite+1)
+
+	rows, err := r.db.QueryContext(ctx, requete, arguments...)
+	if err != nil {
+		return domain.PageEvaluations{}, fmt.Errorf("lecture des avis reçus : %w", err)
+	}
+	defer rows.Close()
+
+	evaluations := []domain.Evaluation{}
+	for rows.Next() {
+		var (
+			evaluation  domain.Evaluation
+			commentaire sql.NullString
+			creeLe      string
+		)
+		if err := rows.Scan(&evaluation.Identifiant, &evaluation.Trajet, &evaluation.Evaluateur,
+			&evaluation.Cible, &evaluation.Note, &commentaire, &creeLe); err != nil {
+			return domain.PageEvaluations{}, fmt.Errorf("lecture d'un avis : %w", err)
+		}
+		evaluation.Commentaire = commentaire.String
+		evaluation.CreeLe, err = time.Parse(formatHorodatage, creeLe)
+		if err != nil {
+			return domain.PageEvaluations{}, fmt.Errorf("horodatage d'avis illisible %q : %w", creeLe, err)
+		}
+		evaluations = append(evaluations, evaluation)
+	}
+	if err := rows.Err(); err != nil {
+		return domain.PageEvaluations{}, fmt.Errorf("lecture des avis reçus : %w", err)
+	}
+
+	page := domain.PageEvaluations{Evaluations: evaluations}
+	if len(evaluations) > limite {
+		page.Evaluations = evaluations[:limite]
+		dernier := page.Evaluations[limite-1]
+		page.CurseurSuivant = encoderCurseur(dernier.CreeLe, dernier.Identifiant)
+	}
+	return page, nil
+}
+
 // Moyenne renvoie la note reçue arrondie à une décimale et le nombre d'évaluations.
 // Sans évaluation, le compteur vaut zéro et UC7 affiche une note absente.
 func (r *EvaluationRepository) Moyenne(ctx context.Context, identifiant string) (float64, int, error) {

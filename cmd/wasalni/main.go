@@ -79,6 +79,7 @@ func main() {
 		messages,
 		sqlite.NouveauCredentialRepository(db),
 	)
+	voirAvisRecus := application.NouveauVoirAvisRecus(profils, evaluations)
 	terminerTrajet := application.NouveauTerminerTrajet(trajets, notificateur)
 	gererTrajet := application.NouveauGererTrajet(trajets, trajets, horlogeReelle{}).AvecNotificateur(notificateur)
 
@@ -108,6 +109,7 @@ func main() {
 			Evaluations:      evaluerParticipant,
 			Messages:         envoyerMessage,
 			Conversations:    lireConversation,
+			AvisRecus:        voirAvisRecus,
 			MesTrajets:       mesTrajets,
 			MesReservations:  mesReservations,
 			Authentification: authentification,
