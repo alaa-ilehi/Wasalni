@@ -68,3 +68,31 @@ func envoyerMessage(envoyer application.EnvoyerMessage, auth application.Authent
 		repondreJSON(w, http.StatusCreated, messageVersJSON(message))
 	}
 }
+
+// lireConversation : GET /rides/{id}/messages?with=<utilisateur> (UC14 CH2).
+func lireConversation(lire application.LireConversation, auth application.Authentification) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		acteur, err := identite(r, auth)
+		if err != nil {
+			repondreErreur(w, err)
+			return
+		}
+
+		messages, err := lire.Executer(
+			r.Context(),
+			acteur,
+			r.PathValue("id"),
+			r.URL.Query().Get("with"),
+		)
+		if err != nil {
+			repondreErreur(w, err)
+			return
+		}
+
+		reponse := make([]messageReponseJSON, 0, len(messages))
+		for _, message := range messages {
+			reponse = append(reponse, messageVersJSON(message))
+		}
+		repondreJSON(w, http.StatusOK, reponse)
+	}
+}

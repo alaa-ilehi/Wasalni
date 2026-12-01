@@ -15,6 +15,7 @@ import (
 type messagesFaux struct {
 	enregistres []domain.Message
 	couples     map[string]bool
+	fils        map[string][]domain.Message
 	erreur      error
 }
 
@@ -33,6 +34,17 @@ func (m *messagesFaux) ExisteEntre(_ context.Context, trajet, premier, second st
 		return false, m.erreur
 	}
 	return m.couples[trajet+"|"+premier+"|"+second] || m.couples[trajet+"|"+second+"|"+premier], nil
+}
+
+func (m *messagesFaux) ParFil(_ context.Context, trajet, premier, second string) ([]domain.Message, error) {
+	if m.erreur != nil {
+		return nil, m.erreur
+	}
+	messages := m.fils[trajet+"|"+premier+"|"+second]
+	if messages == nil {
+		messages = m.fils[trajet+"|"+second+"|"+premier]
+	}
+	return append([]domain.Message{}, messages...), nil
 }
 
 func bancMessage() (application.EnvoyerMessage, *trajetsFaux, *reservationsFausses, *messagesFaux) {

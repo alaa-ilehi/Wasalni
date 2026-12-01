@@ -72,6 +72,12 @@ func main() {
 	annulerReservation := application.NouveauAnnulerReservation(reservations, horlogeReelle{}, notificateur)
 	evaluerParticipant := application.NouveauEvaluerParticipant(trajets, reservations, evaluations)
 	envoyerMessage := application.NouveauEnvoyerMessage(trajets, reservations, messages)
+	lireConversation := application.NouveauLireConversation(
+		trajets,
+		reservations,
+		messages,
+		sqlite.NouveauCredentialRepository(db),
+	)
 	terminerTrajet := application.NouveauTerminerTrajet(trajets, notificateur)
 	gererTrajet := application.NouveauGererTrajet(trajets, trajets, horlogeReelle{}).AvecNotificateur(notificateur)
 
@@ -100,6 +106,7 @@ func main() {
 			GestionTrajets:   gererTrajet,
 			Evaluations:      evaluerParticipant,
 			Messages:         envoyerMessage,
+			Conversations:    lireConversation,
 			MesTrajets:       mesTrajets,
 			MesReservations:  mesReservations,
 			Authentification: authentification,
