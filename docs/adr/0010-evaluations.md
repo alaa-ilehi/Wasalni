@@ -26,6 +26,8 @@ coût d'un `AVG`.
    « note nulle ». Le contrat `GET /profile` ne change pas.
 6. Un refus d'évaluation distingue le trajet non terminé (`409`), le non-participant (`403`) et le doublon (`409`). Les
    erreurs métier restent en français et sans code HTTP dans le domaine (ADR 0006).
+7. `VoirAvisRecus` expose la même moyenne sur `GET /users/{id}/reviews` avec la liste paginée des avis reçus (AV2).
+   `average` vaut `null` et `count` zéro sans aucune note ; aucune colonne n'est ajoutée à `users`.
 
 ## Conséquences
 

@@ -29,6 +29,8 @@ type Deps struct {
 	Evaluations    application.EvaluerParticipant
 	// Messages : UC14, envoi d'un message sur un trajet.
 	Messages application.EnvoyerMessage
+	// AvisRecus : AV2, lecture des avis reçus par un utilisateur et de leur moyenne.
+	AvisRecus application.VoirAvisRecus
 	// MesTrajets et MesReservations : UC10, listes de l'appelant uniquement.
 	MesTrajets      application.MesTrajets
 	MesReservations application.MesReservations
@@ -59,6 +61,7 @@ func Routes(deps Deps) http.Handler {
 	mux.HandleFunc("DELETE /bookings/{id}", annulerReservation(deps.Annulations, deps.Authentification))
 	mux.HandleFunc("POST /rides/{id}/ratings", enregistrerEvaluation(deps.Evaluations, deps.Authentification))
 	mux.HandleFunc("POST /rides/{id}/messages", envoyerMessage(deps.Messages, deps.Authentification))
+	mux.HandleFunc("GET /users/{id}/reviews", listerAvisRecus(deps.AvisRecus, deps.Authentification))
 	return mux
 }
 
