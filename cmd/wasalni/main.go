@@ -60,6 +60,7 @@ func main() {
 	publierTrajet := application.NouveauPublierTrajet(trajets, horlogeReelle{})
 	rechercherTrajets := application.NouveauRechercherTrajets(trajets)
 	consulterTrajet := application.NouveauConsulterTrajet(trajets, profils, evaluations)
+	listerAvisTrajet := application.NouveauListerAvisTrajet(trajets, reservations, evaluations)
 	// UC12 : une URL configurée livre réellement les événements ; sans elle, le journal reste la trace (ADR 0013).
 	var notificateur notificateurComplet = notifications.NouveauJournal(journal)
 	if url := valeurEnv("WASALNI_NOTIFICATION_URL", ""); url != "" {
@@ -107,6 +108,7 @@ func main() {
 			Terminaisons:     terminerTrajet,
 			GestionTrajets:   gererTrajet,
 			Evaluations:      evaluerParticipant,
+			AvisTrajet:       listerAvisTrajet,
 			Messages:         envoyerMessage,
 			Conversations:    lireConversation,
 			AvisRecus:        voirAvisRecus,

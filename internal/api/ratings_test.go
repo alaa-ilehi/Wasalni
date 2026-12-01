@@ -41,6 +41,10 @@ func (e evaluationsEnMemoire) ParCible(_ context.Context, cible string, _ int, _
 	return page, nil
 }
 
+func (evaluationsEnMemoire) ParTrajet(_ context.Context, _ string) ([]domain.Evaluation, error) {
+	return []domain.Evaluation{}, nil
+}
+
 // bancEvaluations : tous les cas câblés sur la même base SQLite, comme dans cmd/wasalni.
 func bancEvaluations(t *testing.T) (*httptest.Server, *sql.DB) {
 	t.Helper()
@@ -62,6 +66,7 @@ func bancEvaluations(t *testing.T) (*httptest.Server, *sql.DB) {
 		Reservations:     application.NouveauReserverPlace(trajets, reservations, notificateurMuet{}),
 		Evaluations:      application.NouveauEvaluerParticipant(trajets, reservations, evaluations),
 		AvisRecus:        application.NouveauVoirAvisRecus(profils, evaluations),
+		AvisTrajet:       application.NouveauListerAvisTrajet(trajets, reservations, evaluations),
 	}))
 	t.Cleanup(serveur.Close)
 	return serveur, db
