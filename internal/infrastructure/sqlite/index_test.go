@@ -51,6 +51,12 @@ func TestLesLecturesPubliquesUtilisentUnIndex(t *testing.T) {
 			args:    []any{"t1", "alice", "bob", "bob", "alice"},
 			index:   "messages_thread",
 		},
+		"lecture du fil (UC14)": {
+			requete:  requeteParFil,
+			args:     []any{"t1", "alice", "bob", "bob", "alice"},
+			index:    "messages_thread",
+			balayage: "SCAN messages",
+		},
 	}
 
 	for nom, cas := range cas {

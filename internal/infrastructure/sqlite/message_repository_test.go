@@ -81,3 +81,42 @@ func TestExisteEntreSansMessage(t *testing.T) {
 		t.Error("aucun message ne devrait exister")
 	}
 }
+
+func TestParFilTrieLesDeuxSensEtRendUneSliceVide(t *testing.T) {
+	ctx := context.Background()
+	db, depot := baseMessage(t)
+	if _, err := db.Exec(`INSERT INTO rides (id, driver, origin, destination, departure,
+seats_total, seats_available, price)
+VALUES ('t2', 'alice', 'Lyon', 'Grenoble', '2026-12-02T08:30:00Z', 3, 3, 12.5)`); err != nil {
+		t.Fatalf("création du second trajet : %v", err)
+	}
+	for _, message := range []struct {
+		id, ride, sender, recipient, content, created string
+	}{
+		{"m2", "t1", "alice", "bob", "deux", "2026-12-01T10:00:00Z"},
+		{"m1", "t1", "bob", "alice", "un", "2026-12-01T09:00:00Z"},
+		{"m3", "t2", "bob", "alice", "autre trajet", "2026-12-01T08:00:00Z"},
+	} {
+		if _, err := db.Exec(`INSERT INTO messages (id, ride_id, sender, recipient, content, created_at)
+VALUES (?, ?, ?, ?, ?, ?)`, message.id, message.ride, message.sender, message.recipient,
+			message.content, message.created); err != nil {
+			t.Fatalf("création du message %s : %v", message.id, err)
+		}
+	}
+
+	fil, err := depot.ParFil(ctx, "t1", "alice", "bob")
+	if err != nil {
+		t.Fatalf("lecture du fil : %v", err)
+	}
+	if len(fil) != 2 || fil[0].Identifiant != "m1" || fil[1].Identifiant != "m2" {
+		t.Fatalf("fil = %+v, attendu m1 puis m2", fil)
+	}
+
+	vide, err := depot.ParFil(ctx, "t1", "alice", "carol")
+	if err != nil {
+		t.Fatalf("lecture d'un fil vide : %v", err)
+	}
+	if vide == nil || len(vide) != 0 {
+		t.Fatalf("fil vide = %#v, attendu une slice vide non-nil", vide)
+	}
+}

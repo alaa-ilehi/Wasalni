@@ -68,3 +68,44 @@ func (r *MessageRepository) ExisteEntre(ctx context.Context, trajet, premier, se
 	}
 	return existe == 1, nil
 }
+
+const requeteParFil = `
+SELECT id, ride_id, sender, recipient, content, created_at
+FROM messages
+WHERE ride_id = ?
+  AND ((sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?))
+ORDER BY created_at ASC, id ASC`
+
+// ParFil lit les deux sens d'un fil. La slice vide est non-nil quand aucun message n'existe.
+func (r *MessageRepository) ParFil(ctx context.Context, trajet, premier, second string) ([]domain.Message, error) {
+	lignes, err := r.db.QueryContext(ctx, requeteParFil,
+		trajet, premier, second, second, premier)
+	if err != nil {
+		return nil, fmt.Errorf("lecture du fil : %w", err)
+	}
+	defer func() { _ = lignes.Close() }()
+
+	messages := make([]domain.Message, 0)
+	for lignes.Next() {
+		var message domain.Message
+		var creeLe string
+		if err := lignes.Scan(
+			&message.Identifiant,
+			&message.Trajet,
+			&message.Expediteur,
+			&message.Destinataire,
+			&message.Contenu,
+			&creeLe,
+		); err != nil {
+			return nil, fmt.Errorf("lecture d'un message du fil : %w", err)
+		}
+		if message.CreeLe, err = time.Parse(formatHorodatage, creeLe); err != nil {
+			return nil, fmt.Errorf("horodatage de message illisible %q : %w", creeLe, err)
+		}
+		messages = append(messages, message)
+	}
+	if err := lignes.Err(); err != nil {
+		return nil, fmt.Errorf("lecture du fil : %w", err)
+	}
+	return messages, nil
+}
