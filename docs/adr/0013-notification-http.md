@@ -26,9 +26,16 @@ Un adaptateur HTTP, écrit avec la bibliothèque standard (`net/http`, `encoding
 | `NotifierFinTrajet` | `ride_completed` | `ride`, `driver` |
 | `NotifierModificationTrajet` | `ride_modified` | `ride`, `driver` |
 | `NotifierSuppressionTrajet` | `ride_deleted` | `ride`, `driver` |
+| `NotifierMessage` | `message_received` | `message_id`, `ride`, `sender`, `recipient` |
 
 ```json
 {"event":"reservation_accepted","reservation":"r1","ride":"t1","passenger":"alice"}
+```
+
+Un message reçu produit par exemple :
+
+```json
+{"event":"message_received","message_id":"m1","ride":"t1","sender":"bob","recipient":"alice"}
 ```
 
 Contrat de livraison :
@@ -40,7 +47,8 @@ Contrat de livraison :
 - le corps de la réponse est toujours lu et jeté, pour que la connexion reste réutilisable.
 
 Le choix de l'adaptateur se fait **une seule fois au démarrage** (`cmd/wasalni/main.go`) : `WASALNI_NOTIFICATION_URL`
-définie câble le webhook, absente laisse le journal. Les cas d'usage, les ports et le domaine ne changent pas.
+définie câble le webhook, absente laisse le journal. `EnvoyerMessage` notifie après l'enregistrement; un échec est
+journalisé et ne change pas la réponse `201`.
 
 L'URL accepte n'importe quel destinataire capable de recevoir un `POST` JSON : un récepteur maison, `ntfy`, `Gotify`, un
 webhook Slack ou Discord via un relais qui traduit le corps.
@@ -51,7 +59,7 @@ webhook Slack ou Discord via un relais qui traduit le corps.
 - Une cible lente ajoute au plus 5 s à la requête qui a déclenché l'événement ; c'est le prix d'un envoi synchrone, et il
   reste borné. Une file d'attente persistante serait la réponse si l'envoi devait survivre à un redémarrage.
 - Aucun réessai : un événement raté est perdu au-delà de la ligne de journal. C'est cohérent avec « au mieux ».
-- Le corps est un contrat public minimal (cinq noms d'événements, des identifiants) : un changement de nom d'événement
+- Le corps est un contrat public minimal (six noms d'événements, des identifiants) : un changement de nom d'événement
   demanderait de prévenir les destinataires.
 
 ## Alternatives écartées

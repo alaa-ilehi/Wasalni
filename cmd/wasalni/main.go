@@ -21,12 +21,13 @@ import (
 	"github.com/alaa-ilehi/wasalni/internal/infrastructure/sqlite"
 )
 
-// notificateurComplet réunit les quatre ports de notification : un seul adaptateur, choisi une fois au démarrage.
+// notificateurComplet réunit les ports de notification : un seul adaptateur, choisi une fois au démarrage.
 type notificateurComplet interface {
 	application.Notificateur
 	application.NotificateurAnnulation
 	application.NotificateurGestionTrajet
 	application.NotificateurFinTrajet
+	application.NotificateurMessage
 }
 
 func main() {
@@ -72,7 +73,8 @@ func main() {
 	)
 	annulerReservation := application.NouveauAnnulerReservation(reservations, horlogeReelle{}, notificateur)
 	evaluerParticipant := application.NouveauEvaluerParticipant(trajets, reservations, evaluations)
-	envoyerMessage := application.NouveauEnvoyerMessage(trajets, reservations, messages)
+	envoyerMessage := application.NouveauEnvoyerMessage(trajets, reservations, messages).
+		AvecNotificateur(notificateur)
 	voirAvisRecus := application.NouveauVoirAvisRecus(profils, evaluations)
 	lireConversation := application.NouveauLireConversation(
 		trajets,
