@@ -141,6 +141,48 @@ func TestEvaluerParticipantsEtLireLaMoyenneDansUC7(t *testing.T) {
 	}
 }
 
+// TestAV1NoterLAutrePartieApresUnTrajetTermine matérialise la vérification
+// KAN-8 (AV1) : après la fin du trajet, chaque partie peut noter l'autre et
+// les moyennes sont calculées à partir des évaluations enregistrées.
+func TestAV1NoterLAutrePartieApresUnTrajetTermine(t *testing.T) {
+	serveur, db := bancEvaluations(t)
+	trajet := publierEtTerminer(t, serveur, db, "bob")
+
+	// Le passager note le conducteur.
+	statut, charge := postEvaluation(t, serveur, trajet, "bob", `{"score":5,"comment":"ponctuel","target":"alice"}`)
+	if statut != http.StatusCreated {
+		t.Fatalf("note du passager vers le conducteur : statut = %d, corps = %v", statut, charge)
+	}
+	if charge["evaluator"] != "bob" || charge["target"] != "alice" {
+		t.Errorf("évaluation du passager = %v", charge)
+	}
+
+	// Le conducteur note le passager.
+	statut, charge = postEvaluation(t, serveur, trajet, "alice", `{"score":4,"target":"bob"}`)
+	if statut != http.StatusCreated {
+		t.Fatalf("note du conducteur vers le passager : statut = %d, corps = %v", statut, charge)
+	}
+	if charge["evaluator"] != "alice" || charge["target"] != "bob" {
+		t.Errorf("évaluation du conducteur = %v", charge)
+	}
+
+	depot := sqlite.NouveauEvaluationRepository(db)
+	moyenne, nombre, err := depot.Moyenne(context.Background(), "alice")
+	if err != nil {
+		t.Fatalf("moyenne d'alice : %v", err)
+	}
+	if moyenne != 5 || nombre != 1 {
+		t.Errorf("moyenne d'alice = %.1f sur %d note(s), attendu 5 sur 1", moyenne, nombre)
+	}
+	moyenne, nombre, err = depot.Moyenne(context.Background(), "bob")
+	if err != nil {
+		t.Fatalf("moyenne de bob : %v", err)
+	}
+	if moyenne != 4 || nombre != 1 {
+		t.Errorf("moyenne de bob = %.1f sur %d note(s), attendu 4 sur 1", moyenne, nombre)
+	}
+}
+
 func TestEvaluerParticipantRefus(t *testing.T) {
 	cas := []struct {
 		libelle   string
