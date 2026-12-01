@@ -58,6 +58,19 @@ func (e *evaluationsFausses) ParCible(_ context.Context, cible string, _ int, _ 
 	return page, nil
 }
 
+func (e *evaluationsFausses) ParTrajet(_ context.Context, trajetID string) ([]domain.Evaluation, error) {
+	if e.erreur != nil {
+		return nil, e.erreur
+	}
+	evaluations := make([]domain.Evaluation, 0)
+	for _, evaluation := range e.creees {
+		if evaluation.Trajet == trajetID {
+			evaluations = append(evaluations, evaluation)
+		}
+	}
+	return evaluations, nil
+}
+
 func trajetTermine(id, conducteur string) domain.Trajet {
 	trajet := trajetPublie(id, conducteur)
 	trajet.Statut = domain.TrajetTermine

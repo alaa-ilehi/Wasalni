@@ -135,3 +135,48 @@ func (r *EvaluationRepository) Moyenne(ctx context.Context, identifiant string) 
 	}
 	return math.Round(moyenne.Float64*10) / 10, nombre, nil
 }
+
+// ParTrajet liste les évaluations du trajet, de la plus récente à la plus ancienne.
+func (r *EvaluationRepository) ParTrajet(ctx context.Context, trajetID string) ([]domain.Evaluation, error) {
+	const requete = `
+SELECT id, ride_id, evaluator, target, score, comment, created_at
+FROM ratings
+WHERE ride_id = ?
+ORDER BY created_at DESC, id DESC`
+	lignes, err := r.db.QueryContext(ctx, requete, trajetID)
+	if err != nil {
+		return nil, fmt.Errorf("lecture des évaluations du trajet : %w", err)
+	}
+	defer lignes.Close()
+
+	evaluations := make([]domain.Evaluation, 0)
+	for lignes.Next() {
+		var (
+			evaluation  domain.Evaluation
+			commentaire sql.NullString
+			creeLe      string
+		)
+		if err := lignes.Scan(
+			&evaluation.Identifiant,
+			&evaluation.Trajet,
+			&evaluation.Evaluateur,
+			&evaluation.Cible,
+			&evaluation.Note,
+			&commentaire,
+			&creeLe,
+		); err != nil {
+			return nil, fmt.Errorf("lecture d'une évaluation du trajet : %w", err)
+		}
+		horodatage, err := time.Parse(formatHorodatage, creeLe)
+		if err != nil {
+			return nil, fmt.Errorf("horodatage d'évaluation illisible %q : %w", creeLe, err)
+		}
+		evaluation.Commentaire = commentaire.String
+		evaluation.CreeLe = horodatage
+		evaluations = append(evaluations, evaluation)
+	}
+	if err := lignes.Err(); err != nil {
+		return nil, fmt.Errorf("parcours des évaluations du trajet : %w", err)
+	}
+	return evaluations, nil
+}
