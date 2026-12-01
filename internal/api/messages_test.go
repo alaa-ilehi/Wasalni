@@ -102,9 +102,23 @@ func lireConversationHTTP(
 	correspondant *string,
 ) (int, []map[string]any, map[string]any, string) {
 	t.Helper()
-	chemin := serveur.URL + "/rides/" + trajet + "/messages"
+	parametres := url.Values{}
 	if correspondant != nil {
-		chemin += "?with=" + url.QueryEscape(*correspondant)
+		parametres.Set("with", *correspondant)
+	}
+	return lireConversationAvecParametresHTTP(t, serveur, trajet, acteur, parametres)
+}
+
+func lireConversationAvecParametresHTTP(
+	t *testing.T,
+	serveur *httptest.Server,
+	trajet, acteur string,
+	parametres url.Values,
+) (int, []map[string]any, map[string]any, string) {
+	t.Helper()
+	chemin := serveur.URL + "/rides/" + trajet + "/messages"
+	if chaine := parametres.Encode(); chaine != "" {
+		chemin += "?" + chaine
 	}
 	requete, err := http.NewRequest(http.MethodGet, chemin, nil)
 	if err != nil {
@@ -123,11 +137,13 @@ func lireConversationHTTP(
 		t.Fatalf("lecture de la réponse : %v", err)
 	}
 	if reponse.StatusCode == http.StatusOK {
-		var messages []map[string]any
-		if err := json.Unmarshal(brut, &messages); err != nil {
+		var page struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		if err := json.Unmarshal(brut, &page); err != nil {
 			t.Fatalf("décodage de la conversation : %v", err)
 		}
-		return reponse.StatusCode, messages, nil, string(brut)
+		return reponse.StatusCode, page.Messages, nil, string(brut)
 	}
 	var corps map[string]any
 	if err := json.Unmarshal(brut, &corps); err != nil {
@@ -224,7 +240,8 @@ func TestLireConversationPassagerConducteurEtFilVide(t *testing.T) {
 	}
 	correspondant = "carol"
 	statut, messages, corps, brut := lireConversationHTTP(t, serveur, trajet, "alice", &correspondant)
-	if statut != http.StatusOK || messages == nil || len(messages) != 0 || strings.TrimSpace(brut) != "[]" {
+	if statut != http.StatusOK || messages == nil || len(messages) != 0 ||
+		!strings.Contains(brut, `"messages":[]`) || !strings.Contains(brut, `"next_cursor":null`) {
 		t.Fatalf("fil vide : statut = %d, messages = %#v, brut = %q, erreur = %v", statut, messages, brut, corps)
 	}
 }
@@ -253,6 +270,97 @@ VALUES (?, ?, ?, ?, ?, ?)`, message.id, trajet, message.sender, message.recipien
 	if statut != http.StatusOK || len(messages) != 2 || messages[0]["id"] != "m1" || messages[1]["id"] != "m2" {
 		t.Fatalf("lecture conducteur : statut = %d, messages = %v, erreur = %v", statut, messages, corps)
 	}
+}
+
+func TestLireConversationPaginationStableSurTroisPages(t *testing.T) {
+	serveur, db := bancMessagesAvecDB(t)
+	trajet := publierTrajetChat(t, serveur)
+	if statut, corps := postReservation(t, serveur, trajet, "bob"); statut != http.StatusCreated {
+		t.Fatalf("réservation de bob : statut = %d, corps = %v", statut, corps)
+	}
+	for _, message := range []struct {
+		id, sender, recipient, created string
+	}{
+		{"m1", "bob", "alice", "2026-12-01T09:00:00Z"},
+		{"m2", "alice", "bob", "2026-12-01T10:00:00Z"},
+		{"m3", "bob", "alice", "2026-12-01T10:00:00Z"},
+		{"m4", "alice", "bob", "2026-12-01T11:00:00Z"},
+		{"m5", "bob", "alice", "2026-12-01T12:00:00Z"},
+	} {
+		if _, err := db.Exec(`INSERT INTO messages (id, ride_id, sender, recipient, content, created_at)
+VALUES (?, ?, ?, ?, ?, ?)`, message.id, trajet, message.sender, message.recipient, message.id, message.created); err != nil {
+			t.Fatalf("création du message %s : %v", message.id, err)
+		}
+	}
+
+	parametres := url.Values{"with": {"alice"}, "limit": {"2"}}
+	statut, page1, corps, brut := lireConversationAvecParametresHTTP(t, serveur, trajet, "bob", parametres)
+	if statut != http.StatusOK || len(page1) != 2 || page1[0]["id"] != "m4" || page1[1]["id"] != "m5" {
+		t.Fatalf("page 1 : statut = %d, messages = %v, erreur = %v", statut, page1, corps)
+	}
+	curseur1 := extraireCurseurSuivant(t, brut)
+	if curseur1 == "" {
+		t.Fatal("page 1 : curseur suivant absent")
+	}
+
+	parametres.Set("before", curseur1)
+	statut, page2, corps, brut := lireConversationAvecParametresHTTP(t, serveur, trajet, "bob", parametres)
+	if statut != http.StatusOK || len(page2) != 2 || page2[0]["id"] != "m2" || page2[1]["id"] != "m3" {
+		t.Fatalf("page 2 : statut = %d, messages = %v, erreur = %v", statut, page2, corps)
+	}
+	curseur2 := extraireCurseurSuivant(t, brut)
+	if curseur2 == "" {
+		t.Fatal("page 2 : curseur suivant absent")
+	}
+
+	parametres.Set("before", curseur2)
+	statut, page3, corps, brut := lireConversationAvecParametresHTTP(t, serveur, trajet, "bob", parametres)
+	if statut != http.StatusOK || len(page3) != 1 || page3[0]["id"] != "m1" ||
+		extraireCurseurSuivant(t, brut) != "" {
+		t.Fatalf("page 3 : statut = %d, messages = %v, erreur = %v", statut, page3, corps)
+	}
+}
+
+func TestLireConversationRefuseUnePaginationInvalide(t *testing.T) {
+	serveur := bancMessages(t)
+	trajet := publierTrajetChat(t, serveur)
+	if statut, corps := postReservation(t, serveur, trajet, "bob"); statut != http.StatusCreated {
+		t.Fatalf("réservation de bob : statut = %d, corps = %v", statut, corps)
+	}
+	statut, messages, corps, _ := lireConversationAvecParametresHTTP(
+		t, serveur, trajet, "bob", url.Values{"with": {"alice"}, "limit": {"200"}},
+	)
+	if statut != http.StatusOK || len(messages) != 0 {
+		t.Fatalf("limite maximale : statut = %d, messages = %v, erreur = %v", statut, messages, corps)
+	}
+	for _, parametres := range []url.Values{
+		{"with": {"alice"}, "limit": {"0"}},
+		{"with": {"alice"}, "limit": {"201"}},
+		{"with": {"alice"}, "limit": {"abc"}},
+		{"with": {"alice"}, "limit": {""}},
+		{"with": {"alice"}, "before": {"not-a-cursor"}},
+		{"with": {"alice"}, "before": {""}},
+		{"with": {"alice"}, "limit": {"2", "3"}},
+	} {
+		statut, _, corps, _ := lireConversationAvecParametresHTTP(t, serveur, trajet, "bob", parametres)
+		if statut != http.StatusBadRequest {
+			t.Errorf("paramètres %v : statut = %d, attendu 400 (corps %v)", parametres, statut, corps)
+		}
+	}
+}
+
+func extraireCurseurSuivant(t *testing.T, brut string) string {
+	t.Helper()
+	var page struct {
+		CurseurSuivant *string `json:"next_cursor"`
+	}
+	if err := json.Unmarshal([]byte(brut), &page); err != nil {
+		t.Fatalf("décodage du curseur : %v", err)
+	}
+	if page.CurseurSuivant == nil {
+		return ""
+	}
+	return *page.CurseurSuivant
 }
 
 func TestLireConversationRefuseLesSaisiesEtLesAccesInvalides(t *testing.T) {

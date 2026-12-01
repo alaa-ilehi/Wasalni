@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -104,19 +105,97 @@ VALUES (?, ?, ?, ?, ?, ?)`, message.id, message.ride, message.sender, message.re
 		}
 	}
 
-	fil, err := depot.ParFil(ctx, "t1", "alice", "bob")
+	page, err := depot.ParFil(ctx, "t1", "alice", "bob", domain.LimiteMessagesMax, "")
 	if err != nil {
 		t.Fatalf("lecture du fil : %v", err)
 	}
-	if len(fil) != 2 || fil[0].Identifiant != "m1" || fil[1].Identifiant != "m2" {
-		t.Fatalf("fil = %+v, attendu m1 puis m2", fil)
+	if len(page.Messages) != 2 || page.Messages[0].Identifiant != "m1" || page.Messages[1].Identifiant != "m2" {
+		t.Fatalf("fil = %+v, attendu m1 puis m2", page.Messages)
 	}
 
-	vide, err := depot.ParFil(ctx, "t1", "alice", "carol")
+	vide, err := depot.ParFil(ctx, "t1", "alice", "carol", domain.LimiteMessagesMax, "")
 	if err != nil {
 		t.Fatalf("lecture d'un fil vide : %v", err)
 	}
-	if vide == nil || len(vide) != 0 {
-		t.Fatalf("fil vide = %#v, attendu une slice vide non-nil", vide)
+	if vide.Messages == nil || len(vide.Messages) != 0 {
+		t.Fatalf("fil vide = %#v, attendu une slice vide non-nil", vide.Messages)
+	}
+}
+
+func TestParFilPaginationStableSurTroisPages(t *testing.T) {
+	ctx := context.Background()
+	db, depot := baseMessage(t)
+	for _, message := range []struct {
+		id, sender, recipient, created string
+	}{
+		{"m1", "bob", "alice", "2026-12-01T09:00:00Z"},
+		{"m2", "alice", "bob", "2026-12-01T10:00:00Z"},
+		{"m3", "bob", "alice", "2026-12-01T10:00:00Z"},
+		{"m4", "alice", "bob", "2026-12-01T11:00:00Z"},
+		{"m5", "bob", "alice", "2026-12-01T12:00:00Z"},
+	} {
+		if _, err := db.Exec(`INSERT INTO messages (id, ride_id, sender, recipient, content, created_at)
+VALUES (?, 't1', ?, ?, ?, ?)`, message.id, message.sender, message.recipient, message.id, message.created); err != nil {
+			t.Fatalf("création du message %s : %v", message.id, err)
+		}
+	}
+
+	page1, err := depot.ParFil(ctx, "t1", "alice", "bob", 2, "")
+	if err != nil {
+		t.Fatalf("page 1 : %v", err)
+	}
+	if got := []string{page1.Messages[0].Identifiant, page1.Messages[1].Identifiant}; got[0] != "m4" || got[1] != "m5" {
+		t.Fatalf("page 1 = %v, attendu [m4 m5]", got)
+	}
+	if page1.CurseurSuivant == "" {
+		t.Fatal("page 1 : curseur suivant absent")
+	}
+
+	page2, err := depot.ParFil(ctx, "t1", "alice", "bob", 2, page1.CurseurSuivant)
+	if err != nil {
+		t.Fatalf("page 2 : %v", err)
+	}
+	if got := []string{page2.Messages[0].Identifiant, page2.Messages[1].Identifiant}; got[0] != "m2" || got[1] != "m3" {
+		t.Fatalf("page 2 = %v, attendu [m2 m3]", got)
+	}
+	if page2.CurseurSuivant == "" {
+		t.Fatal("page 2 : curseur suivant absent")
+	}
+
+	page3, err := depot.ParFil(ctx, "t1", "alice", "bob", 2, page2.CurseurSuivant)
+	if err != nil {
+		t.Fatalf("page 3 : %v", err)
+	}
+	if len(page3.Messages) != 1 || page3.Messages[0].Identifiant != "m1" || page3.CurseurSuivant != "" {
+		t.Fatalf("page 3 = %+v, attendu seulement m1 sans curseur suivant", page3)
+	}
+
+	if _, err := depot.ParFil(ctx, "t1", "alice", "bob", 2, "not-a-cursor"); err != domain.ErrCurseurInvalide {
+		t.Fatalf("curseur invalide : erreur = %v, attendu ErrCurseurInvalide", err)
+	}
+}
+
+func TestParFilLimiteParDefautEtMaximum(t *testing.T) {
+	ctx := context.Background()
+	db, depot := baseMessage(t)
+	for i := 0; i < domain.LimiteMessagesParDefaut+1; i++ {
+		if _, err := db.Exec(`INSERT INTO messages (id, ride_id, sender, recipient, content, created_at)
+VALUES (?, 't1', 'alice', 'bob', 'message', ?)`, fmt.Sprintf("m%03d", i),
+			fmt.Sprintf("2026-12-01T10:%02d:%02dZ", i/60, i%60)); err != nil {
+			t.Fatalf("création du message %d : %v", i, err)
+		}
+	}
+	page, err := depot.ParFil(ctx, "t1", "alice", "bob", 0, "")
+	if err != nil {
+		t.Fatalf("page par défaut : %v", err)
+	}
+	if len(page.Messages) != domain.LimiteMessagesParDefaut || page.CurseurSuivant == "" {
+		t.Fatalf("page par défaut = %d messages et curseur %q", len(page.Messages), page.CurseurSuivant)
+	}
+	if _, err := depot.ParFil(ctx, "t1", "alice", "bob", domain.LimiteMessagesMax+1, ""); err != domain.ErrMessageInvalide {
+		t.Fatalf("limite excessive : erreur = %v, attendu ErrMessageInvalide", err)
+	}
+	if _, err := depot.ParFil(ctx, "t1", "alice", "bob", -1, ""); err != domain.ErrMessageInvalide {
+		t.Fatalf("limite négative : erreur = %v, attendu ErrMessageInvalide", err)
 	}
 }

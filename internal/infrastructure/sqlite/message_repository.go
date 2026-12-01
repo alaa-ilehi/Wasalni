@@ -74,14 +74,55 @@ SELECT id, ride_id, sender, recipient, content, created_at
 FROM messages
 WHERE ride_id = ?
   AND ((sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?))
-ORDER BY created_at ASC, id ASC`
+ORDER BY created_at DESC, id DESC
+LIMIT ?`
 
-// ParFil lit les deux sens d'un fil. La slice vide est non-nil quand aucun message n'existe.
-func (r *MessageRepository) ParFil(ctx context.Context, trajet, premier, second string) ([]domain.Message, error) {
-	lignes, err := r.db.QueryContext(ctx, requeteParFil,
-		trajet, premier, second, second, premier)
+const requeteParFilAvant = `
+SELECT id, ride_id, sender, recipient, content, created_at
+FROM messages
+WHERE ride_id = ?
+  AND ((sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?))
+  AND (created_at < ? OR (created_at = ? AND id < ?))
+ORDER BY created_at DESC, id DESC
+LIMIT ?`
+
+// ParFil lit une page des deux sens d'un fil, la plus récente d'abord avant de la rendre chronologiquement.
+func (r *MessageRepository) ParFil(
+	ctx context.Context,
+	trajet, premier, second string,
+	limite int,
+	avant string,
+) (domain.PageMessages, error) {
+	if limite < 0 {
+		return domain.PageMessages{}, domain.ErrMessageInvalide
+	}
+	if limite == 0 {
+		limite = domain.LimiteMessagesParDefaut
+	}
+	if limite > domain.LimiteMessagesMax {
+		return domain.PageMessages{}, domain.ErrMessageInvalide
+	}
+
+	requete := requeteParFil
+	arguments := []any{trajet, premier, second, second, premier}
+	if avant != "" {
+		horodatage, identifiant, err := decoderCurseur(avant)
+		if err != nil {
+			return domain.PageMessages{}, err
+		}
+		instante, err := time.Parse(time.RFC3339, horodatage)
+		if err != nil {
+			return domain.PageMessages{}, domain.ErrCurseurInvalide
+		}
+		horodatage = instante.UTC().Format(formatHorodatage)
+		requete = requeteParFilAvant
+		arguments = append(arguments, horodatage, horodatage, identifiant)
+	}
+	arguments = append(arguments, limite+1)
+
+	lignes, err := r.db.QueryContext(ctx, requete, arguments...)
 	if err != nil {
-		return nil, fmt.Errorf("lecture du fil : %w", err)
+		return domain.PageMessages{}, fmt.Errorf("lecture du fil : %w", err)
 	}
 	defer func() { _ = lignes.Close() }()
 
@@ -97,15 +138,25 @@ func (r *MessageRepository) ParFil(ctx context.Context, trajet, premier, second 
 			&message.Contenu,
 			&creeLe,
 		); err != nil {
-			return nil, fmt.Errorf("lecture d'un message du fil : %w", err)
+			return domain.PageMessages{}, fmt.Errorf("lecture d'un message du fil : %w", err)
 		}
 		if message.CreeLe, err = time.Parse(formatHorodatage, creeLe); err != nil {
-			return nil, fmt.Errorf("horodatage de message illisible %q : %w", creeLe, err)
+			return domain.PageMessages{}, fmt.Errorf("horodatage de message illisible %q : %w", creeLe, err)
 		}
 		messages = append(messages, message)
 	}
 	if err := lignes.Err(); err != nil {
-		return nil, fmt.Errorf("lecture du fil : %w", err)
+		return domain.PageMessages{}, fmt.Errorf("lecture du fil : %w", err)
 	}
-	return messages, nil
+
+	page := domain.PageMessages{Messages: messages}
+	if len(messages) > limite {
+		page.Messages = messages[:limite]
+		plusAncien := page.Messages[limite-1]
+		page.CurseurSuivant = encoderCurseur(plusAncien.CreeLe, plusAncien.Identifiant)
+	}
+	for gauche, droite := 0, len(page.Messages)-1; gauche < droite; gauche, droite = gauche+1, droite-1 {
+		page.Messages[gauche], page.Messages[droite] = page.Messages[droite], page.Messages[gauche]
+	}
+	return page, nil
 }

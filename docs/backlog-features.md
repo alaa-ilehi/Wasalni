@@ -69,8 +69,8 @@ Les autres stories restent au backlog et ne sont pas implémentées dans ce TP.
 | `POST` | `/rides/{id}/messages` | **prévu** | Envoyer un message ; le corps porte le destinataire et le contenu. |
 | `GET` | `/rides/{id}/messages?with=<utilisateur>` | **prévu** | Lire le fil entre l'appelant et `with`. |
 
-La pagination (`limit`, `before`) est **prévue en Sprint 2** (`KAN-9`). En Sprint 1, la lecture renvoie le fil dans
-l'ordre chronologique, avec une limite de sécurité documentée.
+La pagination (`limit`, `before`) de CH4 utilise une limite par défaut de 50 (maximum 200) ; chaque page est rendue
+du plus ancien au plus récent, en commençant par les messages les plus récents du fil.
 
 ### 2.4 Stories du chat
 
@@ -143,8 +143,10 @@ charger les échanges sans tout récupérer d'un coup.
 
 Critères d'acceptation :
 
-- `GET /rides/{id}/messages?with=<utilisateur>&limit=50&before=<curseur>` renvoie au plus `limit` messages, dans un
-  ordre documenté, sans doublon ni trou.
+- `GET /rides/{id}/messages?with=<utilisateur>&limit=50&before=<curseur>` renvoie
+  `{"messages":[...],"next_cursor":"..."}` (curseur `null` sur la dernière page), au plus `limit` messages.
+- Chaque page est triée du plus ancien au plus récent ; la première page contient les messages les plus récents, et
+  `before=<next_cursor>` demande les messages plus anciens, sans doublon ni trou.
 - `limit` par défaut 50, maximum 200 ; valeur invalide → `400`.
 - Curseur invalide → `400`.
 - Les messages restent ordonnés de façon stable.

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/alaa-ilehi/wasalni/internal/domain"
 )
 
 // TestLesLecturesPubliquesUtilisentUnIndex : chaque lecture publique doit être servie par un index.
@@ -53,7 +55,13 @@ func TestLesLecturesPubliquesUtilisentUnIndex(t *testing.T) {
 		},
 		"lecture du fil (UC14)": {
 			requete:  requeteParFil,
-			args:     []any{"t1", "alice", "bob", "bob", "alice"},
+			args:     []any{"t1", "alice", "bob", "bob", "alice", domain.LimiteMessagesParDefaut + 1},
+			index:    "messages_thread",
+			balayage: "SCAN messages",
+		},
+		"lecture paginée du fil (UC14)": {
+			requete:  requeteParFilAvant,
+			args:     []any{"t1", "alice", "bob", "bob", "alice", "2026-12-01T10:00:00Z", "2026-12-01T10:00:00Z", "m1", domain.LimiteMessagesParDefaut + 1},
 			index:    "messages_thread",
 			balayage: "SCAN messages",
 		},

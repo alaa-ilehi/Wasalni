@@ -10,6 +10,11 @@ import (
 // MessageLongueurMax borne le contenu d'un message de UC14.
 const MessageLongueurMax = 1000
 
+const (
+	LimiteMessagesParDefaut = 50
+	LimiteMessagesMax       = 200
+)
+
 // Erreurs métier du chat. Aucun code HTTP ici : la correspondance vit dans l'adaptateur HTTP.
 var (
 	ErrMessageInvalide = errors.New("message invalide")
@@ -26,6 +31,13 @@ type Message struct {
 	Destinataire string
 	Contenu      string
 	CreeLe       time.Time
+}
+
+// PageMessages : une page de conversation, triée du plus ancien au plus récent.
+// CurseurSuivant permet de demander la page de messages plus anciens.
+type PageMessages struct {
+	Messages       []Message
+	CurseurSuivant string
 }
 
 // Valider applique les règles indépendantes du fil : champs obligatoires, participants distincts,

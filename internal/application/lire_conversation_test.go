@@ -40,19 +40,19 @@ func TestLireConversationPassagerEtConducteur(t *testing.T) {
 	messages.couples["t1|alice|bob"] = true
 	messages.fils["t1|bob|alice"] = []domain.Message{{Identifiant: "m1", Expediteur: "bob", Destinataire: "alice"}}
 
-	fil, err := uc.Executer(context.Background(), "bob", "t1", "alice")
+	fil, err := uc.Executer(context.Background(), "bob", "t1", "alice", 0, "")
 	if err != nil {
 		t.Fatalf("lecture par le passager : %v", err)
 	}
-	if len(fil) != 1 || fil[0].Identifiant != "m1" {
+	if len(fil.Messages) != 1 || fil.Messages[0].Identifiant != "m1" {
 		t.Fatalf("fil = %+v", fil)
 	}
 
-	fil, err = uc.Executer(context.Background(), "alice", "t1", "bob")
+	fil, err = uc.Executer(context.Background(), "alice", "t1", "bob", 0, "")
 	if err != nil {
 		t.Fatalf("lecture par le conducteur : %v", err)
 	}
-	if len(fil) != 1 || fil[0].Identifiant != "m1" {
+	if len(fil.Messages) != 1 || fil.Messages[0].Identifiant != "m1" {
 		t.Fatalf("fil = %+v", fil)
 	}
 }
@@ -62,7 +62,7 @@ func TestLireConversationAutoriseFilExistantSansReservation(t *testing.T) {
 	reservations.creees = nil
 	messages.couples["t1|alice|carol"] = true
 
-	if _, err := uc.Executer(context.Background(), "alice", "t1", "carol"); err != nil {
+	if _, err := uc.Executer(context.Background(), "alice", "t1", "carol", 0, ""); err != nil {
 		t.Fatalf("lecture d'un fil existant : %v", err)
 	}
 }
@@ -86,7 +86,7 @@ func TestLireConversationRefuseSaisieEtAccesHorsFil(t *testing.T) {
 	}
 	for _, c := range cas {
 		t.Run(c.nom, func(t *testing.T) {
-			_, err := uc.Executer(context.Background(), c.acteur, c.trajet, c.correspondant)
+			_, err := uc.Executer(context.Background(), c.acteur, c.trajet, c.correspondant, 0, "")
 			if !errors.Is(err, c.attendu) {
 				t.Fatalf("erreur = %v, attendu %v", err, c.attendu)
 			}
@@ -94,8 +94,16 @@ func TestLireConversationRefuseSaisieEtAccesHorsFil(t *testing.T) {
 	}
 
 	messages.erreur = errors.New("base indisponible")
-	if _, err := uc.Executer(context.Background(), "bob", "t1", "alice"); err == nil ||
+	if _, err := uc.Executer(context.Background(), "bob", "t1", "alice", 0, ""); err == nil ||
 		!errors.Is(err, messages.erreur) {
 		t.Fatalf("erreur dépôt = %v, attendu l'erreur de lecture", err)
+	}
+}
+
+func TestLireConversationRefuseUneLimiteHorsBornes(t *testing.T) {
+	uc, _, _ := lireConversationDeTest()
+	_, err := uc.Executer(context.Background(), "bob", "t1", "alice", domain.LimiteMessagesMax+1, "")
+	if !errors.Is(err, domain.ErrMessageInvalide) {
+		t.Fatalf("erreur = %v, attendu une limite invalide", err)
 	}
 }
