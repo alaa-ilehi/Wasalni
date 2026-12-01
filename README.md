@@ -189,3 +189,134 @@ La phase **Inception** (points 1 à 4) a lieu avant l'itération 1.
 Le contrôle local est `go vet ./...` puis `go test -race ./...`, plus un contrôle `gofmt` ; ce sont les commandes que la CI exécute (build → vet → format → tests).
 
 a7la nes gafsa
+
+---
+
+## 6. Fonctionnalités planifiées
+
+Les deux fonctionnalités ci-dessous sont **planifiées**, pas encore livrées. Le détail des stories, des critères
+d'acceptation et des sprints est dans [docs/backlog-features.md](docs/backlog-features.md). Le suivi opérationnel est
+dans Jira, projet **`KAN`**.
+
+UC14 s'ajoute aux 12 UC de la vision initiale ; il est planifié et n'est pas compté dans l'état livré ci-dessus. Cette
+feuille de route est un cycle ultérieur : elle ne remplace pas les trois itérations du projet initial (§4).
+
+### 6.1 Chat avec le conducteur (UC14 — prévu)
+
+**Objectif :** permettre au conducteur et à un passager d'échanger des messages texte à propos d'un trajet, avant ou
+après la réservation, sans exposer la conversation à un tiers.
+
+**Acteurs :** Conducteur (principal), Passager (secondaire), Système de notification (UC12, optionnel en Sprint 2).
+
+**Règles principales :**
+
+- un fil est identifié par `(trajet, conducteur, passager)` ; le conducteur discute séparément avec chaque passager ;
+- un passager ne voit jamais le fil d'un autre passager ;
+- seules les deux parties du fil lisent et écrivent ; un tiers reçoit `403` ;
+- un passager peut contacter le conducteur avant ou après la réservation ;
+- message texte non vide, 1 000 caractères au plus, ordre chronologique ;
+- aucune pièce jointe, aucun accusé de lecture, aucun fil de groupe ;
+- l'identité vient de la session `Authorization: Bearer` (ADR 0011) ;
+- la notification du destinataire est prévue en Sprint 2 (UC12, au mieux).
+
+**Endpoints prévus :**
+
+| Méthode | Route | Statut |
+|---|---|---|
+| `POST` | `/rides/{id}/messages` | **prévu** |
+| `GET` | `/rides/{id}/messages?with=<utilisateur>` | **prévu** |
+
+La pagination (`limit`, `before`) est prévue en Sprint 2 (`KAN-9`).
+
+### 6.2 Avis — extension de UC6 (prévu)
+
+**Objectif :** rendre les avis déjà déposés lisibles sur le profil et sur le trajet, sans dupliquer UC6.
+
+**Acteurs :** Utilisateur (conducteur ou passager), dans les deux rôles.
+
+**Règles principales :**
+
+- l'écriture reste `POST /rides/{id}/ratings`, **déjà livré** par UC6 ; aucun second `POST /reviews` n'est créé ;
+- un avis exige un trajet `COMPLETED` (UC11, livré) et une participation au trajet ;
+- une évaluation par couple et par trajet ; conducteur et passager s'évaluent, pas d'auto-évaluation ni d'avis entre
+  passagers ;
+- aucun avis ne peut être modifié ou supprimé après dépôt ;
+- la moyenne est calculée à la lecture et arrondie à une décimale (ADR 0010) ;
+- la lecture des avis est prévue en Sprint 2, le signalement en Sprint 3.
+
+**Endpoints :**
+
+| Méthode | Route | Statut |
+|---|---|---|
+| `POST` | `/rides/{id}/ratings` | **livré (UC6)** |
+| `GET` | `/rides/{id}/reviews` | **prévu** |
+| `GET` | `/users/{id}/reviews` | **prévu** |
+
+## 7. Feuille de route et backlog
+
+La durée d'un sprint est **d'une semaine**. Le board Jira `KAN` est un board simple : il ne gère pas les sprints Jira.
+Le découpage est donc porté par les étiquettes `sprint-1`, `sprint-2`, `sprint-3` et par le tableau ci-dessous. Le
+projet n'expose pas de champ `Story Points` : l'estimation est dans la description de chaque ticket et dans l'étiquette
+`sp-N`.
+
+### Sprint 1 — Chat MVP et vérification UC6
+
+**Objectif :** « Un passager et le conducteur échangent et relisent leurs messages sur un trajet, sans accès d'un
+tiers ; UC6 est vérifié. »
+
+| Clé | Story | SP | Statut |
+|---|---|---:|---|
+| `KAN-6` | CH1 — Envoyer un message | 3 | À faire |
+| `KAN-7` | CH2 — Lire la conversation | 2 | À faire |
+| `KAN-11` | CH3 — Restreindre l'accès | 3 | À faire |
+| `KAN-8` | AV1 — Vérifier UC6 | 3 | Terminé(e) |
+
+**Charge nouvelle : 8 SP** (AV1 est déjà livré). **Démo :** deux comptes, un trajet, un message envoyé, une lecture,
+puis une tentative d'accès par un troisième compte qui reçoit `403`.
+
+Le TP traite **uniquement le Sprint 1** : `KAN-6`, `KAN-7`, `KAN-11` et la vérification `KAN-8`. Les autres stories
+restent au backlog.
+
+### Sprint 2 — Avis lisibles et chat complété
+
+**Objectif :** « Les avis sont consultables (moyenne, profil, trajet) et le chat devient paginé et notifié. »
+
+`KAN-13` (AV2, 2 SP), `KAN-14` (AV3, 3 SP), `KAN-12` (AV4, 2 SP), `KAN-9` (CH4, 2 SP) et `KAN-10` (CH5, 2 SP) —
+**11 SP**.
+
+### Sprint 3 — Modération
+
+**Objectif :** « Un avis inapproprié peut être signalé sans être supprimé. »
+
+`KAN-15` (AV5, 3 SP) — **3 SP**.
+
+### Backlog ordonné
+
+| Ordre | Clé | Story | SP | Priorité | Sprint | Statut |
+|---:|---|---|---:|---|---|---|
+| 1 | `KAN-6` | CH1 — Envoyer un message | 3 | Haute | 1 | À faire |
+| 2 | `KAN-7` | CH2 — Lire la conversation | 2 | Haute | 1 | À faire |
+| 3 | `KAN-11` | CH3 — Restreindre l'accès | 3 | Haute | 1 | À faire |
+| 4 | `KAN-8` | AV1 — Vérifier UC6 | 3 | Haute | 1 | Terminé(e) |
+| 5 | `KAN-13` | AV2 — Note moyenne | 2 | Haute | 2 | À faire |
+| 6 | `KAN-14` | AV3 — Avis reçus sur un profil | 3 | Haute | 2 | À faire |
+| 7 | `KAN-12` | AV4 — Avis d'un trajet | 2 | Moyenne | 2 | À faire |
+| 8 | `KAN-9` | CH4 — Pagination | 2 | Moyenne | 2 | À faire |
+| 9 | `KAN-10` | CH5 — Notification | 2 | Basse | 2 | À faire |
+| 10 | `KAN-15` | AV5 — Signaler un avis | 3 | Basse | 3 | À faire |
+
+**Total : 25 SP**, dont **22 SP de nouveau travail** (AV1 est déjà livré par UC6).
+
+## 8. Méthode de travail
+
+- **Cadre :** Scrum, sprints d'une semaine, revue de sprint et démo à chaque fin de sprint.
+- **Projet Jira :** `KAN` (Wasalni). Les Epics `KAN-5` (chat) et `KAN-4` (avis) portent les stories.
+- **Workflow Jira :** `À faire` → `En cours` → `Revue en cours` → `Terminé(e)`. **Aucun passage direct de `À faire` à
+  `Terminé(e)`** : l'historique du ticket doit montrer les étapes.
+- **Branches :** une branche par incrément, nommée `uc14-<slug>` pour le chat et `uc6-<slug>` pour les avis ; la clé
+  Jira figure dans le commit et dans le titre de la PR.
+- **Definition of Done :** critères d'acceptation satisfaits, code relu, `go vet ./...`, `gofmt -l .` vide,
+  `go test -race ./...` vert en CI, docs à jour, PR mergée avec la clé Jira dans le titre, aucune régression des UC
+  voisins (UC6, UC11, UC12, UC13).
+- **Rôles du TP :** le backlog complet est dans Jira ; le groupe ne traite que le Sprint 1 pour cette livraison. Les
+  affectations seront posées quand les binômes seront confirmés.
