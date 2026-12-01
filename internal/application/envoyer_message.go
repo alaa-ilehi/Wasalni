@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/alaa-ilehi/wasalni/internal/domain"
@@ -13,6 +14,12 @@ type EnvoyerMessage struct {
 	trajets      domain.TrajetRepository
 	reservations domain.ReservationRepository
 	messages     domain.MessageRepository
+	notificateur NotificateurMessage
+}
+
+// NotificateurMessage porte l'événement UC12 envoyé après l'enregistrement du message.
+type NotificateurMessage interface {
+	NotifierMessage(ctx context.Context, message domain.Message) error
 }
 
 func NouveauEnvoyerMessage(
@@ -21,6 +28,11 @@ func NouveauEnvoyerMessage(
 	messages domain.MessageRepository,
 ) EnvoyerMessage {
 	return EnvoyerMessage{trajets: trajets, reservations: reservations, messages: messages}
+}
+
+func (uc EnvoyerMessage) AvecNotificateur(notificateur NotificateurMessage) EnvoyerMessage {
+	uc.notificateur = notificateur
+	return uc
 }
 
 // Executer valide le contenu, vérifie que le trajet existe, puis que l'expéditeur peut écrire au
@@ -50,7 +62,19 @@ func (uc EnvoyerMessage) Executer(
 	if err := uc.autoriser(ctx, trajet, message); err != nil {
 		return domain.Message{}, err
 	}
-	return uc.messages.Enregistrer(ctx, message)
+	enregistre, err := uc.messages.Enregistrer(ctx, message)
+	if err != nil {
+		return domain.Message{}, err
+	}
+	if uc.notificateur != nil {
+		if err := uc.notificateur.NotifierMessage(ctx, enregistre); err != nil {
+			slog.Warn("notification de nouveau message échouée",
+				"message_id", enregistre.Identifiant,
+				"trajet", enregistre.Trajet,
+				"erreur", err)
+		}
+	}
+	return enregistre, nil
 }
 
 // autoriser applique la règle du fil : les deux parties sont le conducteur et un passager du trajet.

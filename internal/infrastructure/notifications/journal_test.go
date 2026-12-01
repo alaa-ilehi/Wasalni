@@ -18,11 +18,13 @@ var (
 	_ application.NotificateurAnnulation    = (*notifications.Journal)(nil)
 	_ application.NotificateurGestionTrajet = (*notifications.Journal)(nil)
 	_ application.NotificateurFinTrajet     = (*notifications.Journal)(nil)
+	_ application.NotificateurMessage       = (*notifications.Journal)(nil)
 
 	_ application.Notificateur              = (*notifications.Webhook)(nil)
 	_ application.NotificateurAnnulation    = (*notifications.Webhook)(nil)
 	_ application.NotificateurGestionTrajet = (*notifications.Webhook)(nil)
 	_ application.NotificateurFinTrajet     = (*notifications.Webhook)(nil)
+	_ application.NotificateurMessage       = (*notifications.Webhook)(nil)
 )
 
 // journalDeTest : un journal bavard dans un tampon, pour relire ce qui a été inscrit.
@@ -108,5 +110,24 @@ func TestUnJournalSansJournaliseSansPanne(t *testing.T) {
 	journal := notifications.NouveauJournal(nil)
 	if err := journal.NotifierFinTrajet(context.Background(), domain.Trajet{Identifiant: "t1", Conducteur: "bob"}); err != nil {
 		t.Fatalf("notification : %v, attendu nil", err)
+	}
+}
+
+func TestLeJournalInscritLeMessageRecuEnRepli(t *testing.T) {
+	journal, tampon := journalDeTest(t)
+	message := domain.Message{Identifiant: "m1", Trajet: "t1", Expediteur: "bob", Destinataire: "alice"}
+
+	if err := journal.NotifierMessage(context.Background(), message); err != nil {
+		t.Fatalf("notification : %v, attendu nil", err)
+	}
+
+	ligne := derniereLigne(t, tampon)
+	for attribut, attendu := range map[string]string{
+		"event": "message_received", "message_id": "m1", "trajet": "t1",
+		"expediteur": "bob", "destinataire": "alice",
+	} {
+		if ligne[attribut] != attendu {
+			t.Errorf("attribut %s = %v, attendu %q", attribut, ligne[attribut], attendu)
+		}
 	}
 }

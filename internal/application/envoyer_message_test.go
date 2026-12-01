@@ -19,6 +19,18 @@ type messagesFaux struct {
 	erreur      error
 }
 
+type notificateurMessageFaux struct {
+	message domain.Message
+	appels  int
+	erreur  error
+}
+
+func (n *notificateurMessageFaux) NotifierMessage(_ context.Context, message domain.Message) error {
+	n.message = message
+	n.appels++
+	return n.erreur
+}
+
 func (m *messagesFaux) Enregistrer(_ context.Context, message domain.Message) (domain.Message, error) {
 	if m.erreur != nil {
 		return domain.Message{}, m.erreur
@@ -170,5 +182,39 @@ func TestEnvoyerMessageNeCachePasUneErreurDeDepot(t *testing.T) {
 	_, err := envoyer.Executer(context.Background(), "bob", "t1", "alice", "Bonjour")
 	if err == nil || !strings.Contains(err.Error(), "base indisponible") {
 		t.Fatalf("erreur = %v, attendu l'erreur du dépôt", err)
+	}
+}
+
+func TestEnvoyerMessageNotifieLeMessageEnregistre(t *testing.T) {
+	envoyer, _, _, messages := bancMessage()
+	notificateur := &notificateurMessageFaux{}
+	envoyer = envoyer.AvecNotificateur(notificateur)
+
+	message, err := envoyer.Executer(context.Background(), "bob", "t1", "alice", "Bonjour")
+	if err != nil {
+		t.Fatalf("envoi : %v", err)
+	}
+	if notificateur.appels != 1 || notificateur.message != message {
+		t.Fatalf("notification = %+v, appels = %d, message retourné = %+v",
+			notificateur.message, notificateur.appels, message)
+	}
+	if len(messages.enregistres) != 1 || notificateur.message.Identifiant != messages.enregistres[0].Identifiant {
+		t.Fatalf("notification avant enregistrement : notifications=%+v, enregistrés=%+v",
+			notificateur.message, messages.enregistres)
+	}
+}
+
+func TestEnvoyerMessageNeDefaitPasLEcritureSiNotificationEchoue(t *testing.T) {
+	envoyer, _, _, messages := bancMessage()
+	notificateur := &notificateurMessageFaux{erreur: errors.New("notification indisponible")}
+	envoyer = envoyer.AvecNotificateur(notificateur)
+
+	message, err := envoyer.Executer(context.Background(), "bob", "t1", "alice", "Bonjour")
+	if err != nil {
+		t.Fatalf("envoi malgré l'échec de notification : %v", err)
+	}
+	if message.Identifiant != "msg-1" || len(messages.enregistres) != 1 || notificateur.appels != 1 {
+		t.Fatalf("message = %+v, enregistrés = %+v, notifications = %d",
+			message, messages.enregistres, notificateur.appels)
 	}
 }

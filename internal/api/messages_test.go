@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +26,13 @@ func bancMessages(t *testing.T) *httptest.Server {
 }
 
 func bancMessagesAvecDB(t *testing.T) (*httptest.Server, *sql.DB) {
+	return bancMessagesAvecNotificateur(t, nil)
+}
+
+func bancMessagesAvecNotificateur(
+	t *testing.T,
+	notificateur application.NotificateurMessage,
+) (*httptest.Server, *sql.DB) {
 	t.Helper()
 	db, err := sqlite.Ouvrir(context.Background(), filepath.Join(t.TempDir(), "messages.db"))
 	if err != nil {
@@ -50,13 +58,20 @@ func bancMessagesAvecDB(t *testing.T) (*httptest.Server, *sql.DB) {
 		Authentification: identitePartagee.auth,
 		Trajets:          application.NouveauPublierTrajet(trajets, horlogeFigee{}),
 		Reservations:     application.NouveauReserverPlace(trajets, reservations, notificateurMuet{}),
-		Messages:         application.NouveauEnvoyerMessage(trajets, reservations, messages),
+		Messages: application.NouveauEnvoyerMessage(trajets, reservations, messages).
+			AvecNotificateur(notificateur),
 		Conversations: application.NouveauLireConversation(
 			trajets, reservations, messages, identites,
 		),
 	}))
 	t.Cleanup(serveur.Close)
 	return serveur, db
+}
+
+type notificateurMessageIndisponible struct{}
+
+func (notificateurMessageIndisponible) NotifierMessage(context.Context, domain.Message) error {
+	return errors.New("notification indisponible")
 }
 
 func posterMessage(t *testing.T, serveur *httptest.Server, trajet, acteur, corps string) (int, map[string]any) {
@@ -177,6 +192,30 @@ func TestEnvoyerMessageNominal(t *testing.T) {
 	}
 	if reponse["content"] != "J'arrive." {
 		t.Errorf("contenu = %q, attendu sans espaces de bord", reponse["content"])
+	}
+}
+
+func TestEnvoyerMessageRepond201SiLaNotificationEchoue(t *testing.T) {
+	serveur, db := bancMessagesAvecNotificateur(t, notificateurMessageIndisponible{})
+	trajet := publierTrajetChat(t, serveur)
+	if statut, corps := postReservation(t, serveur, trajet, "bob"); statut != http.StatusCreated {
+		t.Fatalf("réservation de bob : statut = %d, corps = %v", statut, corps)
+	}
+
+	statut, message := posterMessage(t, serveur, trajet, "alice", `{"recipient":"bob","content":"Bonjour"}`)
+	if statut != http.StatusCreated {
+		t.Fatalf("message : statut = %d, corps = %v", statut, message)
+	}
+	identifiant, ok := message["id"].(string)
+	if !ok || identifiant == "" {
+		t.Fatalf("identifiant du message absent : %v", message)
+	}
+	var enregistrements int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM messages WHERE id = ?`, identifiant).Scan(&enregistrements); err != nil {
+		t.Fatalf("lecture du message enregistré : %v", err)
+	}
+	if enregistrements != 1 {
+		t.Fatalf("messages enregistrés = %d, attendu 1", enregistrements)
 	}
 }
 
