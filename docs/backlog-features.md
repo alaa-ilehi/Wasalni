@@ -131,6 +131,11 @@ Critères d'acceptation :
 - Étant donné le fil d'un autre trajet, quand un participant tente d'y accéder via l'ID du trajet courant, alors `404`.
 - Tests HTTP couvrant les tentatives d'accès croisé.
 
+**Règle appliquée :** dans `EnvoyerMessage` comme dans `LireConversation`, le passager du couple doit avoir réservé le
+trajet ou le fil doit déjà exister ; un tiers reçoit `403`, un trajet inconnu `404`, et l'auto-message `400`.
+`MessageRepository.ParFil` filtre sur le trajet et le couple, donc les messages d'un autre trajet ou d'un autre fil ne
+sont jamais renvoyés.
+
 #### CH4 — Paginer l'historique des messages (`KAN-9`, 2 SP)
 
 **En tant que** participant à une conversation longue, **je veux** paginer l'historique des messages, **afin de**

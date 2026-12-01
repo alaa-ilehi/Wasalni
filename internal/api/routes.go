@@ -30,7 +30,7 @@ type Deps struct {
 	// Messages : UC14, envoi d'un message sur un trajet.
 	Messages application.EnvoyerMessage
 	// AvisRecus : AV2, lecture des avis reçus par un utilisateur et de leur moyenne.
-	AvisRecus application.VoirAvisRecus
+	AvisRecus     application.VoirAvisRecus
 	Conversations application.LireConversation
 	// MesTrajets et MesReservations : UC10, listes de l'appelant uniquement.
 	MesTrajets      application.MesTrajets

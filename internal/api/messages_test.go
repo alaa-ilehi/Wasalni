@@ -205,6 +205,9 @@ func TestEnvoyerMessageRefus(t *testing.T) {
 func TestLireConversationPassagerConducteurEtFilVide(t *testing.T) {
 	serveur, _ := bancMessagesAvecDB(t)
 	trajet := publierTrajetChat(t, serveur)
+	if statut, corps := postReservation(t, serveur, trajet, "bob"); statut != http.StatusCreated {
+		t.Fatalf("réservation de bob : statut = %d, corps = %v", statut, corps)
+	}
 
 	statut, message := posterMessage(t, serveur, trajet, "bob", `{"recipient":"alice","content":"Bonjour"}`)
 	if statut != http.StatusCreated {
