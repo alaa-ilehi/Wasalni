@@ -319,7 +319,19 @@ puis une tentative d'accès par un troisième compte qui reçoit `403`.
 | 9 | `KAN-10` | CH5 — Notification | 2 | 2 | À faire |
 | 10 | `KAN-15` | AV5 — Signaler un avis | 3 | 3 | À faire |
 
-## 5. Definition of Done
+## 5. Workflow Jira
+
+Toute story suit l'ordre strict :
+
+`À faire` → `En cours` → `Revue en cours` → `Terminé(e)`
+
+- Le passage à `En cours` se fait au démarrage du travail, quand la branche et le ticket sont pris.
+- Le passage à `Revue en cours` se fait à l'ouverture de la PR.
+- Le passage à `Terminé(e)` se fait après revue, CI verte et merge.
+- **Aucun passage direct de `À faire` à `Terminé(e)`** : l'historique Jira doit montrer les étapes intermédiaires.
+- `KAN-8` a été remis dans le circuit pour montrer la séquence complète ; les stories du TP suivront le même chemin.
+
+## 6. Definition of Done
 
 Une story est terminée lorsque :
 
@@ -333,7 +345,7 @@ Une story est terminée lorsque :
 8. la PR est mergée avec la clé Jira dans le titre, sans push direct sur `main` ;
 9. aucun ticket voisin ne régresse (UC6, UC11, UC13 et UC12 restent verts).
 
-## 6. Correspondance Jira
+## 7. Correspondance Jira
 
 | Élément | Clé |
 |---|---|
