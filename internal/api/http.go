@@ -24,6 +24,7 @@ func statutHTTP(err error) int {
 		errors.Is(err, domain.ErrReservationIntrouvable):
 		return http.StatusNotFound
 	case errors.Is(err, domain.ErrNonParticipant),
+		errors.Is(err, domain.ErrFilNonAutorise),
 		errors.Is(err, domain.ErrTrajetNonProprietaire):
 		return http.StatusForbidden
 	case errors.Is(err, domain.ErrTrajetComplet),
@@ -48,7 +49,8 @@ func statutHTTP(err error) int {
 		errors.Is(err, application.ErrImageTropGrande),
 		errors.Is(err, application.ErrRechercheInvalide),
 		errors.Is(err, domain.ErrCurseurInvalide),
-		errors.Is(err, domain.ErrEvaluationInvalide):
+		errors.Is(err, domain.ErrEvaluationInvalide),
+		errors.Is(err, domain.ErrMessageInvalide):
 		return http.StatusBadRequest
 	default:
 		return http.StatusInternalServerError
