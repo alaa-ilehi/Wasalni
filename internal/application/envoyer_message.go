@@ -53,27 +53,31 @@ func (uc EnvoyerMessage) Executer(
 	return uc.messages.Enregistrer(ctx, message)
 }
 
-// autoriser applique la règle du fil : un passager (ou un futur passager) écrit au conducteur ;
-// le conducteur écrit à un passager qui a réservé ou qui a déjà ouvert le fil. Un tiers est refusé.
+// autoriser applique la règle du fil : les deux parties sont le conducteur et un passager du trajet.
+// Dans les deux sens, le passager doit avoir réservé ou le fil doit déjà exister ; un tiers est refusé.
 func (uc EnvoyerMessage) autoriser(ctx context.Context, trajet domain.Trajet, message domain.Message) error {
-	if message.Expediteur == trajet.Conducteur {
-		ok, err := participe(ctx, uc.reservations, message.Destinataire, trajet.Identifiant)
-		if err != nil {
-			return err
-		}
-		if ok {
-			return nil
-		}
-		existe, err := uc.messages.ExisteEntre(ctx, trajet.Identifiant, message.Expediteur, message.Destinataire)
-		if err != nil {
-			return fmt.Errorf("lecture du fil : %w", err)
-		}
-		if existe {
-			return nil
-		}
+	var passager string
+	switch {
+	case message.Expediteur == trajet.Conducteur:
+		passager = message.Destinataire
+	case message.Destinataire == trajet.Conducteur:
+		passager = message.Expediteur
+	default:
 		return domain.ErrFilNonAutorise
 	}
-	if message.Destinataire == trajet.Conducteur {
+
+	ok, err := participe(ctx, uc.reservations, passager, trajet.Identifiant)
+	if err != nil {
+		return err
+	}
+	if ok {
+		return nil
+	}
+	existe, err := uc.messages.ExisteEntre(ctx, trajet.Identifiant, message.Expediteur, message.Destinataire)
+	if err != nil {
+		return fmt.Errorf("lecture du fil : %w", err)
+	}
+	if existe {
 		return nil
 	}
 	return domain.ErrFilNonAutorise

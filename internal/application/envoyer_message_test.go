@@ -54,7 +54,10 @@ func bancMessage() (application.EnvoyerMessage, *trajetsFaux, *reservationsFauss
 	reservations := &reservationsFausses{creees: []domain.Reservation{
 		{Trajet: "t1", Passager: "bob", Statut: domain.ReservationActive},
 	}}
-	messages := &messagesFaux{couples: map[string]bool{}}
+	messages := &messagesFaux{
+		couples: map[string]bool{},
+		fils:    map[string][]domain.Message{},
+	}
 	return application.NouveauEnvoyerMessage(trajets, reservations, messages), trajets, reservations, messages
 }
 
@@ -129,6 +132,10 @@ func TestEnvoyerMessageRefus(t *testing.T) {
 		},
 		{
 			libelle: "passager vers un autre passager", expediteur: "bob", trajet: "t1", destinataire: "carol",
+			contenu: "Bonjour", attendu: domain.ErrFilNonAutorise,
+		},
+		{
+			libelle: "tiers vers le conducteur", expediteur: "carol", trajet: "t1", destinataire: "alice",
 			contenu: "Bonjour", attendu: domain.ErrFilNonAutorise,
 		},
 		{
