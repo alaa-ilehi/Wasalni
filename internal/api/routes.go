@@ -27,6 +27,8 @@ type Deps struct {
 	Terminaisons   application.TerminerTrajet
 	GestionTrajets application.GererTrajet
 	Evaluations    application.EvaluerParticipant
+	// Messages : UC14, envoi d'un message sur un trajet.
+	Messages application.EnvoyerMessage
 	// MesTrajets et MesReservations : UC10, listes de l'appelant uniquement.
 	MesTrajets      application.MesTrajets
 	MesReservations application.MesReservations
@@ -56,6 +58,7 @@ func Routes(deps Deps) http.Handler {
 	mux.HandleFunc("DELETE /rides/{id}", supprimerTrajet(deps.GestionTrajets, deps.Authentification))
 	mux.HandleFunc("DELETE /bookings/{id}", annulerReservation(deps.Annulations, deps.Authentification))
 	mux.HandleFunc("POST /rides/{id}/ratings", enregistrerEvaluation(deps.Evaluations, deps.Authentification))
+	mux.HandleFunc("POST /rides/{id}/messages", envoyerMessage(deps.Messages, deps.Authentification))
 	return mux
 }
 

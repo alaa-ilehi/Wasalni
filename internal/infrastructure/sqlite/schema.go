@@ -75,6 +75,26 @@ CREATE UNIQUE INDEX IF NOT EXISTS ratings_unique
     ON ratings (ride_id, evaluator, target);
 `
 
+// Schema du chat (UC14). Un message appartient à un trajet et à un couple (expéditeur, destinataire) ;
+// l'index couvre les deux sens de lecture du fil. La contrainte de longueur est une seconde barrière,
+// la validation métier restant dans le domaine.
+const schemaMessage = `
+CREATE TABLE IF NOT EXISTS messages (
+    id         TEXT PRIMARY KEY,
+    ride_id    TEXT NOT NULL REFERENCES rides(id),
+    sender     TEXT NOT NULL,
+    recipient  TEXT NOT NULL,
+    content    TEXT NOT NULL CHECK (length(content) BETWEEN 1 AND 1000),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS messages_thread
+    ON messages (ride_id, sender, recipient, created_at, id);
+
+CREATE INDEX IF NOT EXISTS messages_thread_inverse
+    ON messages (ride_id, recipient, sender, created_at, id);
+`
+
 // Schema de l'authentification (UC13). Le compte et le profil sont séparés : un identifiant peut
 // s'inscrire avant d'avoir rempli son profil, et un profil créé par UC8 peut n'avoir aucun mot de
 // passe. Aucune clé étrangère vers users, donc : elle imposerait un profil à l'inscription.
@@ -113,6 +133,7 @@ func AppliquerSchema(ctx context.Context, db *sql.DB) error {
 		{"rides", schemaTrajet},
 		{"bookings", schemaReservation},
 		{"ratings", schemaEvaluation},
+		{"messages", schemaMessage},
 		{"identite", schemaIdentite},
 	} {
 		if _, err := db.ExecContext(ctx, table.ddl); err != nil {
