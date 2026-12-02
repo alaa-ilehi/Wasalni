@@ -57,9 +57,10 @@ RETURNING created_at`
 // limiteAvisParDefaut : taille d'une page d'avis quand le client ne demande pas de limite.
 const limiteAvisParDefaut = 50
 
-// ParCible liste les avis reçus par un utilisateur, du plus ancien au plus récent.
-// Le curseur est celui de la recherche : base64url de <horodatage>|<identifiant>.
-func (r *EvaluationRepository) ParCible(ctx context.Context, cible string, limite int, apres string) (domain.PageEvaluations, error) {
+// ParCible liste les avis reçus par un utilisateur, du plus récent au plus ancien (AV3).
+// Le curseur est celui de la recherche : base64url de <horodatage>|<identifiant> ; la page suivante
+// rend les avis strictement plus anciens que le dernier avis de la page précédente.
+func (r *EvaluationRepository) ParCible(ctx context.Context, cible string, limite int, avant string) (domain.PageEvaluations, error) {
 	if limite <= 0 {
 		limite = limiteAvisParDefaut
 	}
@@ -67,19 +68,19 @@ func (r *EvaluationRepository) ParCible(ctx context.Context, cible string, limit
 SELECT id, ride_id, evaluator, target, score, comment, created_at
 FROM ratings WHERE target = ?`
 	arguments := []any{cible}
-	if apres != "" {
-		horodatage, identifiant, err := decoderCurseur(apres)
+	if avant != "" {
+		horodatage, identifiant, err := decoderCurseur(avant)
 		if err != nil {
 			return domain.PageEvaluations{}, err
 		}
 		if _, err := time.Parse(time.RFC3339, horodatage); err != nil {
 			return domain.PageEvaluations{}, domain.ErrCurseurInvalide
 		}
-		requete += ` AND (created_at > ? OR (created_at = ? AND id > ?))`
+		requete += ` AND (created_at < ? OR (created_at = ? AND id < ?))`
 		arguments = append(arguments, horodatage, horodatage, identifiant)
 	}
 	// Une ligne de plus que demandé : sa présence dit s'il reste une page, sans requête de comptage.
-	requete += ` ORDER BY created_at ASC, id ASC LIMIT ?`
+	requete += ` ORDER BY created_at DESC, id DESC LIMIT ?`
 	arguments = append(arguments, limite+1)
 
 	rows, err := r.db.QueryContext(ctx, requete, arguments...)
