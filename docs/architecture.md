@@ -155,7 +155,7 @@ Toutes les routes sont construites par `api.Routes` (`internal/api/routes.go`). 
 | `POST` | `/rides/{id}/complete` | `Authorization: Bearer` requis | — | `200` trajet `COMPLETED`, `401` session absente, `403` non-propriétaire, `404` trajet inconnu, `409` déjà terminé, `500` erreur inattendue |
 | `DELETE` | `/bookings/{id}` | `Authorization: Bearer` requis | — | `204` annulée, `401` session absente, `404` réservation inconnue ou non possédée, `409` déjà annulée ou échéance atteinte, `500` erreur inattendue |
 | `POST` | `/rides/{id}/ratings` | `Authorization: Bearer` requis | `{score, target, comment?}` | `201` évaluation créée, `400` note ou commentaire invalide, `401` session absente, `403` non participant, `404` trajet inconnu, `409` trajet non terminé ou doublon, `500` erreur inattendue |
-| `GET` | `/users/{id}/reviews` | `Authorization: Bearer` requis | — (`limit`, `after` en query) | `200` `{average, count, reviews, next_cursor}` (page de 50 au plus, `average` nul sans avis), `400` limite ou curseur invalides, `401` session absente, `404` utilisateur inconnu, `500` erreur inattendue |
+| `GET` | `/users/{id}/reviews` | `Authorization: Bearer` requis | — (`limit` de 1 à 200, `before` en query ; `after` accepté comme ancien nom du curseur) | `200` `{average, count, reviews, next_cursor}` (avis du plus récent au plus ancien, page de 50 par défaut, `average` nul sans avis), `400` limite ou curseur invalides, `401` session absente, `404` utilisateur inconnu, `500` erreur inattendue |
 | `GET` | `/me/rides` | `Authorization: Bearer` requis | — | `200` trajets que l'appelant conduit, supprimés exclus, triés par départ (`[]` si aucun), `401` session absente, `500` erreur inattendue |
 | `GET` | `/me/bookings` | `Authorization: Bearer` requis | — | `200` réservations de l'appelant, deux états, plus récente d'abord, trajet joint (`null` s'il a été supprimé) (`[]` si aucune), `401` session absente, `500` erreur inattendue |
 
@@ -511,6 +511,9 @@ La table est unique : la fonction `statutHTTP` de `internal/api/http.go`. Le cor
 - **Tests d'AV2** : intégration HTTP sur base temporaire — moyenne arrondie et avis reçus après un trajet terminé,
   `average` nul et liste vide sans avis, `404` utilisateur inconnu, `401` sans session, parcours de deux pages sans
   doublon ni perte (la moyenne porte sur toutes les notes), `400` sur une limite ou un curseur invalides.
+- **Tests d'AV3** : intégration HTTP — cinq avis insérés dans le désordre, lus en trois pages par `limit=2&before=…`,
+  du plus récent au plus ancien (égalité de date départagée par l'identifiant), avec note, commentaire, trajet, auteur
+  et date ; `limit=200` accepté, `limit` hors bornes ou `before` illisible → `400`.
 - **Tests d'index et de pagination** : `index_test.go` explique les trois requêtes publiques (`EXPLAIN QUERY PLAN`) et
   refuse `SCAN rides` comme `SCAN bookings`, `TestParPassagerAvecTrajetJointLeTrajetEtTolereLaSuppression` vérifie la
   jointure (trajet rendu, trajet supprimé à `nil`) et
@@ -568,6 +571,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X DELETE -H "Authorization: Bearer $JE
 | UC3 | `ReserverPlace` (`internal/application/reserver_place.go`) | `TrajetRepository`, `ReservationRepository`, `Notificateur` | implémenté : décrément atomique des places et clé étrangère (ADR 0004) |
 | UC6 | `EvaluerParticipant` (`internal/application/evaluer_participant.go`) | `TrajetRepository`, `ReservationRepository`, `EvaluationRepository` | implémenté : `POST /rides/{id}/ratings`, une note par couple, moyenne lue par UC7 (ADR 0010) |
 | AV2 | `VoirAvisRecus` (`internal/application/voir_avis_recus.go`) | `ProfilRepository`, `EvaluationRepository` (`Moyenne`, `ParCible`) | implémenté : `GET /users/{id}/reviews`, moyenne calculée à la lecture, liste paginée (ADR 0010) |
+| AV3 | `VoirAvisRecus` (même cas d'utilisation) | `EvaluationRepository` (`ParCible`, curseur `avant`) | implémenté : avis reçus du plus récent au plus ancien, pagination `limit`/`before` |
 | UC11 | `TerminerTrajet` (`internal/application/terminer_trajet.go`) | `TrajetFinRepository`, `NotificateurFinTrajet` | implémenté : `POST /rides/{id}/complete`, transition unique `PUBLISHED` → `COMPLETED` |
 | UC12 | `Notificateur` → `notifications.Webhook` (`notifications.Journal` en repli) | `POST` JSON vers `WASALNI_NOTIFICATION_URL` | implémenté : six événements livrés au mieux après commit, 5 s de délai au plus (ADR 0007, ADR 0013) |
 | UC5 | `AnnulerReservation` (`internal/application/annuler_reservation.go`) | `ReservationRepository`, `Horloge`, `NotificateurAnnulation` | implémenté : `DELETE /bookings/{id}`, annulation et place rendue atomiquement |
