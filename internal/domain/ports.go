@@ -76,3 +76,10 @@ type EvaluationRepository interface {
 	ParCible(ctx context.Context, cible string, limite int, avant string) (PageEvaluations, error)
 	ParTrajet(ctx context.Context, trajetID string) ([]Evaluation, error)
 }
+
+// SignalementRepository : enregistrement des signalements d'avis (AV5).
+// Contrat : Enregistrer échoue avec domain.ErrAvisIntrouvable si l'avis n'existe pas et avec
+// domain.ErrSignalementDejaFait si l'auteur a déjà signalé cet avis ; l'avis lui-même n'est jamais modifié.
+type SignalementRepository interface {
+	Enregistrer(ctx context.Context, s Signalement) (Signalement, error)
+}
