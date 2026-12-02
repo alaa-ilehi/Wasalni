@@ -21,7 +21,8 @@ func statutHTTP(err error) int {
 		return http.StatusUnauthorized
 	case errors.Is(err, domain.ErrProfilIntrouvable),
 		errors.Is(err, domain.ErrTrajetIntrouvable),
-		errors.Is(err, domain.ErrReservationIntrouvable):
+		errors.Is(err, domain.ErrReservationIntrouvable),
+		errors.Is(err, domain.ErrAvisIntrouvable):
 		return http.StatusNotFound
 	case errors.Is(err, domain.ErrNonParticipant),
 		errors.Is(err, domain.ErrFilNonAutorise),
@@ -36,6 +37,7 @@ func statutHTTP(err error) int {
 		errors.Is(err, domain.ErrAnnulationHorsDelai),
 		errors.Is(err, domain.ErrTrajetNonTermine),
 		errors.Is(err, domain.ErrEvaluationDejaFaite),
+		errors.Is(err, domain.ErrSignalementDejaFait),
 		errors.Is(err, domain.ErrIdentifiantDejaInscrit):
 		return http.StatusConflict
 	case errors.Is(err, domain.ErrNomRequis),
@@ -50,6 +52,7 @@ func statutHTTP(err error) int {
 		errors.Is(err, application.ErrRechercheInvalide),
 		errors.Is(err, domain.ErrCurseurInvalide),
 		errors.Is(err, domain.ErrEvaluationInvalide),
+		errors.Is(err, domain.ErrSignalementInvalide),
 		errors.Is(err, domain.ErrMessageInvalide):
 		return http.StatusBadRequest
 	default:

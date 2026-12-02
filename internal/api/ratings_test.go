@@ -67,6 +67,7 @@ func bancEvaluations(t *testing.T) (*httptest.Server, *sql.DB) {
 		Evaluations:      application.NouveauEvaluerParticipant(trajets, reservations, evaluations),
 		AvisRecus:        application.NouveauVoirAvisRecus(profils, evaluations),
 		AvisTrajet:       application.NouveauListerAvisTrajet(trajets, reservations, evaluations),
+		Signalements:     application.NouveauSignalerAvis(sqlite.NouveauSignalementRepository(db)),
 	}))
 	t.Cleanup(serveur.Close)
 	return serveur, db

@@ -75,6 +75,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS ratings_unique
     ON ratings (ride_id, evaluator, target);
 `
 
+// Schema des signalements d'avis (AV5). Un utilisateur signale un avis au plus une fois : l'index unique
+// porte la règle, y compris sous appels simultanés. Le signalement référence l'avis sans jamais le modifier.
+const schemaSignalement = `
+CREATE TABLE IF NOT EXISTS review_reports (
+    id         TEXT PRIMARY KEY,
+    rating_id  TEXT NOT NULL REFERENCES ratings(id),
+    reporter   TEXT NOT NULL,
+    reason     TEXT NOT NULL CHECK (length(trim(reason)) BETWEEN 1 AND 500),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS review_reports_unique
+    ON review_reports (rating_id, reporter);
+`
+
 // Schema du chat (UC14). Un message appartient à un trajet et à un couple (expéditeur, destinataire) ;
 // l'index couvre les deux sens de lecture du fil. La contrainte de longueur est une seconde barrière,
 // la validation métier restant dans le domaine.
@@ -133,6 +148,7 @@ func AppliquerSchema(ctx context.Context, db *sql.DB) error {
 		{"rides", schemaTrajet},
 		{"bookings", schemaReservation},
 		{"ratings", schemaEvaluation},
+		{"review_reports", schemaSignalement},
 		{"messages", schemaMessage},
 		{"identite", schemaIdentite},
 	} {
