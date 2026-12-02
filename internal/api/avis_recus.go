@@ -14,19 +14,26 @@ type avisRecusJSON struct {
 	NextCursor *string                 `json:"next_cursor"`
 }
 
-// listerAvisRecus : GET /users/{id}/reviews, session requise, moyenne calculée à la lecture (AV2).
+// listerAvisRecus : GET /users/{id}/reviews, session requise, moyenne calculée à la lecture (AV2),
+// avis du plus récent au plus ancien et paginés par limit/before (AV3).
+// after reste accepté comme ancien nom du curseur : il désigne le même point de reprise.
 func listerAvisRecus(voir application.VoirAvisRecus, auth application.Authentification) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if _, err := identite(r, auth); err != nil {
 			repondreErreur(w, err)
 			return
 		}
-		limite, err := lireLimite(r.URL.Query().Get("limit"))
+		requete := r.URL.Query()
+		limite, err := lireLimite(requete.Get("limit"))
 		if err != nil {
 			repondreErreur(w, err)
 			return
 		}
-		avis, err := voir.Executer(r.Context(), r.PathValue("id"), limite, r.URL.Query().Get("after"))
+		curseur := requete.Get("before")
+		if curseur == "" {
+			curseur = requete.Get("after")
+		}
+		avis, err := voir.Executer(r.Context(), r.PathValue("id"), limite, curseur)
 		if err != nil {
 			repondreErreur(w, err)
 			return

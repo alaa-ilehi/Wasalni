@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/alaa-ilehi/wasalni/internal/api"
@@ -200,10 +201,107 @@ func TestAvisRecusParametresInvalides(t *testing.T) {
 		t.Fatalf("profil : statut = %d", statut)
 	}
 	// YWJj décode en « abc » : base64 valide mais sans séparateur, donc curseur invalide.
-	for _, requete := range []string{"limit=0", "limit=201", "limit=abc", "after=YWJj"} {
+	for _, requete := range []string{"limit=0", "limit=201", "limit=-1", "limit=abc", "after=YWJj", "before=YWJj"} {
 		statut, corps := getAvis(t, serveur, "alice", "bob", requete)
 		if statut != http.StatusBadRequest {
 			t.Errorf("%s : statut = %d, attendu 400 (corps %v)", requete, statut, corps)
+		}
+	}
+	if statut, corps := getAvis(t, serveur, "alice", "bob", "limit=200"); statut != http.StatusOK {
+		t.Errorf("limit=200 : statut = %d, attendu 200 (corps %v)", statut, corps)
+	}
+}
+
+// AV3 : plusieurs avis, plusieurs pages, du plus récent au plus ancien, avec note, commentaire,
+// trajet, auteur et date sur chaque avis.
+func TestAvisRecusDuPlusRecentAuPlusAncienSurPlusieursPages(t *testing.T) {
+	serveur, db := bancEvaluations(t)
+	if statut, _ := putProfil(t, serveur, "alice", `{"name":"Alice Ben Salah","age":29}`); statut != http.StatusCreated {
+		t.Fatalf("profil : statut = %d", statut)
+	}
+	trajet := publierEtTerminer(t, serveur, db, "bob")
+	// Cinq avis à des dates distinctes, insérés dans le désordre : l'ordre rendu ne doit venir que de la date.
+	// Les deux derniers partagent la même seconde ; l'identifiant les départage alors.
+	avisInseres := []struct {
+		id, auteur, date string
+		note             int
+		commentaire      any
+	}{
+		{"avis-c", "eval-c", "2026-12-03T10:00:00Z", 3, "correct"},
+		{"avis-a", "eval-a", "2026-12-01T10:00:00Z", 1, nil},
+		{"avis-e", "eval-e", "2026-12-05T10:00:00Z", 5, "parfait"},
+		{"avis-b", "eval-b", "2026-12-02T10:00:00Z", 2, "en retard"},
+		{"avis-d", "eval-d", "2026-12-05T10:00:00Z", 4, nil},
+	}
+	for _, avis := range avisInseres {
+		if _, err := db.Exec(`
+INSERT INTO ratings (id, ride_id, evaluator, target, score, comment, created_at)
+VALUES (?, ?, ?, 'alice', ?, ?, ?)`,
+			avis.id, trajet, avis.auteur, avis.note, avis.commentaire, avis.date); err != nil {
+			t.Fatalf("insertion de %s : %v", avis.id, err)
+		}
+	}
+
+	var (
+		lus     []map[string]any
+		curseur string
+		pages   int
+	)
+	for {
+		requete := "limit=2"
+		if curseur != "" {
+			requete += "&before=" + url.QueryEscape(curseur)
+		}
+		statut, page := getAvis(t, serveur, "alice", "bob", requete)
+		if statut != http.StatusOK {
+			t.Fatalf("page %d : statut = %d (corps %v)", pages+1, statut, page)
+		}
+		pages++
+		if nombre, ok := page["count"].(float64); !ok || nombre != 5 {
+			t.Errorf("page %d : count = %v, attendu 5", pages, page["count"])
+		}
+		for _, brut := range page["reviews"].([]any) {
+			lus = append(lus, brut.(map[string]any))
+		}
+		suivant, ok := page["next_cursor"].(string)
+		if !ok {
+			break
+		}
+		curseur = suivant
+		if pages > 5 {
+			t.Fatal("pagination sans fin")
+		}
+	}
+
+	if pages != 3 {
+		t.Errorf("%d pages, attendu 3 (2 + 2 + 1)", pages)
+	}
+	attendus := []struct {
+		id, auteur, date, commentaire string
+		note                          float64
+	}{
+		{"avis-e", "eval-e", "2026-12-05T10:00:00Z", "parfait", 5},
+		{"avis-d", "eval-d", "2026-12-05T10:00:00Z", "", 4},
+		{"avis-c", "eval-c", "2026-12-03T10:00:00Z", "correct", 3},
+		{"avis-b", "eval-b", "2026-12-02T10:00:00Z", "en retard", 2},
+		{"avis-a", "eval-a", "2026-12-01T10:00:00Z", "", 1},
+	}
+	if len(lus) != len(attendus) {
+		t.Fatalf("%d avis lus, attendu %d : %v", len(lus), len(attendus), lus)
+	}
+	for i, voulu := range attendus {
+		avis := lus[i]
+		if avis["id"] != voulu.id {
+			t.Errorf("position %d : id = %v, attendu %s", i, avis["id"], voulu.id)
+			continue
+		}
+		if avis["evaluator"] != voulu.auteur || avis["ride_id"] != trajet || avis["created_at"] != voulu.date ||
+			avis["score"] != voulu.note {
+			t.Errorf("%s : avis = %v", voulu.id, avis)
+		}
+		commentaire, _ := avis["comment"].(string)
+		if commentaire != voulu.commentaire {
+			t.Errorf("%s : commentaire = %q, attendu %q", voulu.id, commentaire, voulu.commentaire)
 		}
 	}
 }

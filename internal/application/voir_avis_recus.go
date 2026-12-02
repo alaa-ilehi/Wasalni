@@ -29,7 +29,8 @@ func NouveauVoirAvisRecus(
 
 // Executer vérifie d'abord que l'utilisateur existe, puis calcule la moyenne à la lecture (ADR 0010).
 // La page d'avis et la moyenne sont lues séparément : la moyenne porte sur toutes les notes, pas sur la page.
-func (uc VoirAvisRecus) Executer(ctx context.Context, identifiant string, limite int, apres string) (AvisRecus, error) {
+// Les avis vont du plus récent au plus ancien ; avant est le curseur rendu par la page précédente (AV3).
+func (uc VoirAvisRecus) Executer(ctx context.Context, identifiant string, limite int, avant string) (AvisRecus, error) {
 	if _, err := uc.profils.ParIdentifiant(ctx, identifiant); err != nil {
 		return AvisRecus{}, err
 	}
@@ -37,7 +38,7 @@ func (uc VoirAvisRecus) Executer(ctx context.Context, identifiant string, limite
 	if err != nil {
 		return AvisRecus{}, err
 	}
-	page, err := uc.evaluations.ParCible(ctx, identifiant, limite, apres)
+	page, err := uc.evaluations.ParCible(ctx, identifiant, limite, avant)
 	if err != nil {
 		return AvisRecus{}, err
 	}
