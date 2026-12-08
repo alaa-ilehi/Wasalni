@@ -28,7 +28,7 @@ type Deps struct {
 	GestionTrajets application.GererTrajet
 	Evaluations    application.EvaluerParticipant
 	// Messages : UC14, envoi d'un message sur un trajet.
-	Messages application.EnvoyerMessage
+	Messages      application.EnvoyerMessage
 	Conversations application.LireConversation
 	// MesTrajets et MesReservations : UC10, listes de l'appelant uniquement.
 	MesTrajets      application.MesTrajets
