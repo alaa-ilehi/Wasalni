@@ -53,6 +53,16 @@ type ReservationRepository interface {
 	Annuler(ctx context.Context, identifiant, passager string, maintenant time.Time) (Reservation, error)
 }
 
+// MessageRepository : écriture et lecture des messages de UC14.
+// Contrat : Enregistrer écrit un message et rend l'enregistrement créé, identifiant et horodatage
+// compris ; ExisteEntre dit si un fil existe déjà entre deux utilisateurs sur un trajet, dans un sens
+// ou dans l'autre ; ParFil rend les messages du fil dans l'ordre chronologique, slice vide comprise.
+type MessageRepository interface {
+	Enregistrer(ctx context.Context, m Message) (Message, error)
+	ExisteEntre(ctx context.Context, trajet, premier, second string) (bool, error)
+	ParFil(ctx context.Context, trajet, premier, second string) ([]Message, error)
+}
+
 // EvaluationRepository : écriture et agrégation des évaluations de UC6.
 // Contrat : Enregistrer échoue avec domain.ErrEvaluationDejaFaite si le couple
 // (trajet, évaluateur, cible) existe déjà ; Moyenne rend la note moyenne arrondie à une décimale

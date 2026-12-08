@@ -46,6 +46,17 @@ func TestLesLecturesPubliquesUtilisentUnIndex(t *testing.T) {
 			index:    "bookings_passenger",
 			balayage: "SCAN bookings",
 		},
+		"fil entre deux utilisateurs (UC14)": {
+			requete: requeteExisteEntre,
+			args:    []any{"t1", "alice", "bob", "bob", "alice"},
+			index:   "messages_thread",
+		},
+		"lecture du fil (UC14)": {
+			requete:  requeteParFil,
+			args:     []any{"t1", "alice", "bob", "bob", "alice"},
+			index:    "messages_thread",
+			balayage: "SCAN messages",
+		},
 	}
 
 	for nom, cas := range cas {
@@ -97,7 +108,7 @@ func TestLesIndexSurviventALaReapplicationDuSchema(t *testing.T) {
 		if err := AppliquerSchema(ctx, db); err != nil {
 			t.Fatalf("application du schéma (tour %d) : %v", tour, err)
 		}
-		for _, index := range []string{"rides_search", "rides_driver", "bookings_passenger"} {
+		for _, index := range []string{"rides_search", "rides_driver", "bookings_passenger", "messages_thread", "messages_thread_inverse"} {
 			var nom string
 			err := db.QueryRowContext(ctx,
 				`SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?`, index).Scan(&nom)

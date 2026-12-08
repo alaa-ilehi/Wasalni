@@ -178,6 +178,8 @@ func TestToutesLesRoutesProtegeesRefusentSansJeton(t *testing.T) {
 		{http.MethodDelete, "/rides/inconnu"},
 		{http.MethodDelete, "/bookings/inconnu"},
 		{http.MethodPost, "/rides/inconnu/ratings"},
+		{http.MethodPost, "/rides/inconnu/messages"},
+		{http.MethodGet, "/rides/inconnu/messages?with=alice"},
 		{http.MethodDelete, "/auth/session"},
 	}
 	for _, route := range routes {
