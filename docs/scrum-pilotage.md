@@ -1,10 +1,10 @@
 # Pilotage Agile SCRUM — Wasalni
 
 Document de gestion et de pilotage du projet **Wasalni** (covoiturage interurbain) selon SCRUM.
-Il est cohérent avec le projet Jira **`KAN`** et avec le dépôt Git `Wasalni` : chaque élément cité
-(clé de ticket, version, document) existe dans l'un des deux.
+Il est cohérent avec le projet Jira **`WS`** et avec le dépôt Git `Wasalni` : chaque élément cité
+(clé de ticket, sprint, document) existe dans l'un des deux.
 
-- **Projet Jira :** `KAN` (« Wasalni »), board `KAN board` (id 1).
+- **Projet Jira :** `WS` (« Wasalni (scrum) »), team-managed, board Scrum (id 3).
 - **Dépôt :** `github.com/alaa-ilehi/wasalni` (module Go `github.com/alaa-ilehi/wasalni`).
 - **Technologies :** Go 1.26, SQLite (`modernc.org/sqlite`, sans cgo), bibliothèque standard `net/http`.
 
@@ -16,11 +16,11 @@ L'équipe est une **équipe SCRUM unique**, pluridisciplinaire, de 6 membres.
 
 | Membre | Rôle | Responsabilités dans le projet |
 |---|---|---|
-| **scottishpanda** | Product Owner | Porte la vision du produit ; tient et **priorise** le Product Backlog ; rédige les User Stories et leurs critères d'acceptation ; valide les incréments lors de la revue ; arbitre le périmètre (chat, avis, modération). |
-| **bouslama akram** | Scrum Master | Facilite les événements ; protège l'équipe des interruptions ; tient le board Jira à jour ; suit le burndown et la vélocité ; lève les blocages (droits Jira, champs manquants) ; rappelle la Definition of Done. |
-| **Mohamed Amine Ben Fraj** | Developer | Architecture en couches et ports/adaptateurs ; domaine, services applicatifs, API HTTP ; tests ; documentation et ADR. |
+| **scottishpanda** | Product Owner | Porte la vision du produit ; tient et **priorise** le Product Backlog ; rédige les User Stories et leurs critères d'acceptation ; valide les incréments lors de la revue ; arbitre le périmètre (chat, avis, modération). Développe CH2 et CH4. |
+| **bouslama akram** | Scrum Master | Facilite les événements ; protège l'équipe des interruptions ; tient le board Jira à jour ; suit le burndown et la vélocité ; lève les blocages (droits Jira, champs manquants) ; rappelle la Definition of Done. Développe AV3 et AV5. |
+| **Mohamed Amine Ben Fraj** | Developer | Architecture en couches et ports/adaptateurs ; domaine, services applicatifs, API HTTP ; tests ; documentation et ADR. Développe CH3 et AV2. |
 | **MOHAMED ALI AYACHI** | Developer | Écriture des messages du chat (CH1) ; vérification de UC6 (AV1) ; tests d'intégration. |
-| **Youssef Eladab** | Developer | Lecture de conversation (CH2) ; pagination (CH4) ; notification du destinataire (CH5) ; avis d'un trajet (AV4). |
+| **Youssef Eladab** | Developer | Notification du destinataire (CH5) ; avis d'un trajet (AV4). |
 | **Alaa Ilehi** | Developer | Dépôt GitHub et intégration continue ; revue croisée ; contribution au code du cœur (UC1–UC13). |
 
 **Principes d'équipe.** Pas de hiérarchie technique : le code est relu par un autre membre avant merge
@@ -59,34 +59,34 @@ une extension (chat, avis lisibles, modération).
 | Accéder au service | S'authentifier | UC13 | livré |
 
 Les UC du cœur (12 cas d'utilisation) constituent le produit principal (`docs/vision.md`). Les extensions **chat** et
-**avis lisibles** sont découpées en stories dans Jira (section 3.3).
+**avis lisibles** sont découpées en stories dans Jira (section 3.2).
 
 ### 2.3 Product Backlog (ordonné et priorisé)
 
-Le backlog est porté par les étiquettes Jira (`feature`, `chat`, `avis`, `ucN`, `sp-N`, `sprint-N`) et
-par les priorités Jira. Les deux Epics d'extension :
+Le backlog est porté par les Epics, les stories, le champ **Story point estimate** et le champ Sprint du
+projet `WS`. Les deux Epics d'extension :
 
-| Clé | Epic | Contenu |
-|---|---|---|
-| `KAN-5` | Chat avec le conducteur (UC14) | CH1 à CH5 |
-| `KAN-4` | Avis — extension de UC6 | AV1 à AV5 |
+| Clé | Epic | Contenu | État |
+|---|---|---|---|
+| `WS-1` | Chat avec le conducteur (UC14) | CH1 à CH5 | Done |
+| `WS-2` | Avis — extension de UC6 | AV1 à AV5 | Done |
 
-Ordre du backlog (du plus prioritaire au moins prioritaire), avec l'estimation et le sprint prévu :
+Ordre du backlog (du plus prioritaire au moins prioritaire), avec l'estimation et le sprint :
 
 | Ordre | Clé | Story | SP | Priorité Jira | Sprint |
 |---:|---|---|---:|---|---|
-| 1 | `KAN-6` | CH1 — Envoyer un message sur un trajet | 3 | High | 1 |
-| 2 | `KAN-7` | CH2 — Lire la conversation d'un trajet | 2 | High | 1 |
-| 3 | `KAN-11` | CH3 — Restreindre l'accès au conducteur et au passager du fil | 3 | High | 1 |
-| 4 | `KAN-8` | AV1 — Noter l'autre partie après la fin du trajet (vérification UC6) | 3 | High | 1 |
-| 5 | `KAN-13` | AV2 — Voir la note moyenne d'un conducteur | 2 | High | 2 |
-| 6 | `KAN-14` | AV3 — Lister les avis reçus sur un profil | 3 | High | 2 |
-| 7 | `KAN-12` | AV4 — Lister les avis d'un trajet | 2 | Medium | 2 |
-| 8 | `KAN-9` | CH4 — Paginer l'historique des messages | 2 | Medium | 2 |
-| 9 | `KAN-10` | CH5 — Notifier le destinataire d'un nouveau message (UC12) | 2 | Low | 2 |
-| 10 | `KAN-15` | AV5 — Signaler un avis inapproprié | 3 | Low | 3 |
+| 1 | `WS-3` | CH1 — Envoyer un message sur un trajet | 3 | High | Sprint 1 |
+| 2 | `WS-4` | CH2 — Lire la conversation d'un trajet | 2 | High | Sprint 1 |
+| 3 | `WS-5` | CH3 — Restreindre l'accès au conducteur et au passager du fil | 3 | High | Sprint 1 |
+| 4 | `WS-8` | AV1 — Noter l'autre partie après la fin du trajet (vérification UC6) | 3 | High | Sprint 2 |
+| 5 | `WS-9` | AV2 — Voir la note moyenne d'un conducteur | 2 | High | Sprint 2 |
+| 6 | `WS-10` | AV3 — Lister les avis reçus sur un profil | 3 | High | Sprint 2 |
+| 7 | `WS-11` | AV4 — Lister les avis d'un trajet | 2 | Medium | Sprint 2 |
+| 8 | `WS-6` | CH4 — Paginer l'historique des messages | 2 | Medium | Sprint 1 |
+| 9 | `WS-7` | CH5 — Notifier le destinataire d'un nouveau message (UC12) | 2 | Low | Sprint 1 |
+| 10 | `WS-12` | AV5 — Signaler un avis inapproprié | 3 | Low | Sprint 2 |
 
-**Total : 25 SP**, dont **22 SP de nouveau travail** (AV1 vérifie une fonctionnalité déjà livrée par UC6).
+**Total : 23 SP**, dont **20 SP de nouveau travail** (AV1 vérifie une fonctionnalité déjà livrée par UC6).
 
 Critères de priorisation : **valeur métier** (sécurité et confiance d'abord), **risque** (l'accès au fil et
 la concurrence de réservation sont les plus risqués), **impact sur l'architecture** (un champ ou un port
@@ -142,7 +142,7 @@ gérer son profil, modifier ou supprimer son trajet, lister ses trajets, termine
 
 | Domaine | Exigence | Preuve |
 |---|---|---|
-| Concurrence | Aucune surréservation, même sous requêtes parallèles | Décrément conditionnel + index unique partiel (ADR 0004), test `test_concurrency` |
+| Concurrence | Aucune surréservation, même sous requêtes parallèles | Décrément conditionnel + index unique partiel (ADR 0004), test de concurrence |
 | Sécurité | Mots de passe hachés (PBKDF2-HMAC-SHA256, sel aléatoire), jeton opaque rendu une fois et stocké haché, `Authorization: Bearer` exigé sauf `/health` et `/auth/*` | ADR 0011, `internal/api` |
 | Autorisation | Un tiers n'accède jamais au fil d'un autre | Règle symétrique lecture/écriture, tests d'accès |
 | Déploiement | Un seul binaire, sans cgo, base = un fichier SQLite | `CGO_ENABLED=0 go build` |
@@ -158,38 +158,34 @@ gérer son profil, modifier ou supprimer son trajet, lister ses trajets, termine
 
 ### 3.1 Nombre de Sprints et durée
 
-**3 Sprints de 1 semaine**, du 1er au 21 décembre 2026, suivis d'une revue finale.
+**2 Sprints** dans Jira, un par extension du produit (chat, puis avis).
 
-| Sprint | Dates | Objectif (Sprint Goal) |
-|---|---|---|
-| **Sprint 1** | 2026-12-01 → 2026-12-07 | « Un passager et le conducteur échangent et relisent leurs messages sur un trajet, sans accès d'un tiers ; UC6 est vérifié. » |
-| **Sprint 2** | 2026-12-08 → 2026-12-14 | « Les avis sont consultables (moyenne, profil, trajet) et le chat devient paginé et notifié. » |
-| **Sprint 3** | 2026-12-15 → 2026-12-21 | « Un avis inapproprié peut être signalé sans être supprimé. » |
+| Sprint | Nom Jira | Dates Jira | Objectif (Sprint Goal) |
+|---|---|---|---|
+| **Sprint 1** | Chat feature | 2026-12-08 → 2026-12-09 | « Le chat entre conducteur et passager fonctionne de bout en bout, sans fuite entre fils » |
+| **Sprint 2** | Review feature | 2026-12-08 → 2026-12-09 | « Les avis sont exploitables : note moyenne d'un conducteur, avis reçus sur un profil et avis d'un trajet, avec signalement d'un contenu inapproprié. » |
 
-> Le board `KAN` étant un board simple, Jira ne porte pas ces dates ni ces objectifs : ils sont ici,
-> dans `docs/backlog-features.md` et dans les étiquettes `sprint-N`. Les tickets ont tous été livrés les
-> 1er et 2 décembre (dates Jira), soit en avance sur le plan.
+> Les deux sprints sont **clôturés** dans Jira. Leur durée réelle (une journée) est plus courte que la
+> semaine prévue au départ : tous les tickets étaient déjà livrés quand ils ont été clôturés, et le Sprint 2
+> a été clôturé prématurément par erreur. Jira ne permet pas de rouvrir un sprint clôturé ; le prochain
+> sprint devra être créé avec des dates correctes.
 
 ### 3.2 Décomposition en Epics, User Stories et tâches
 
 ```text
 Product Goal : covoiturage de confiance
-├── Epic KAN-5  Chat avec le conducteur (UC14)
-│   ├── Story KAN-6   CH1 Envoyer un message            (3 SP)
-│   ├── Story KAN-7   CH2 Lire la conversation          (2 SP)
-│   ├── Story KAN-11  CH3 Restreindre l'accès au fil    (3 SP)
-│   ├── Story KAN-9   CH4 Paginer l'historique          (2 SP)
-│   └── Story KAN-10  CH5 Notifier le destinataire      (2 SP)
-├── Epic KAN-4  Avis (extension UC6)
-│   ├── Story KAN-8   AV1 Noter après la fin du trajet  (3 SP)
-│   ├── Story KAN-13  AV2 Voir la note moyenne          (2 SP)
-│   ├── Story KAN-14  AV3 Lister les avis d'un profil   (3 SP)
-│   ├── Story KAN-12  AV4 Lister les avis d'un trajet   (2 SP)
-│   └── Story KAN-15  AV5 Signaler un avis              (3 SP)
-└── Tâches de processus (type Task)
-    ├── KAN-16  [Bug] Panique des tests CH2 (corrigé, Done)
-    ├── KAN-17  Ajouter le type Bug au schéma KAN (To Do)
-    └── KAN-18  Activer board Scrum + Story Points (To Do)
+├── Epic WS-1  Chat avec le conducteur (UC14)
+│   ├── Story WS-3   CH1 Envoyer un message            (3 SP)
+│   ├── Story WS-4   CH2 Lire la conversation          (2 SP)
+│   ├── Story WS-5   CH3 Restreindre l'accès au fil    (3 SP)
+│   ├── Story WS-6   CH4 Paginer l'historique          (2 SP)
+│   └── Story WS-7   CH5 Notifier le destinataire      (2 SP)
+└── Epic WS-2  Avis (extension UC6)
+    ├── Story WS-8   AV1 Noter après la fin du trajet  (3 SP)
+    ├── Story WS-9   AV2 Voir la note moyenne          (2 SP)
+    ├── Story WS-10  AV3 Lister les avis d'un profil   (3 SP)
+    ├── Story WS-11  AV4 Lister les avis d'un trajet   (2 SP)
+    └── Story WS-12  AV5 Signaler un avis              (3 SP)
 ```
 
 Chaque story est découpée en tâches techniques dans la description du ticket : domaine, service
@@ -197,56 +193,50 @@ applicatif, adaptateur HTTP, adaptateur SQLite, tests, documentation.
 
 ### 3.3 Sprint Backlogs
 
-**Sprint 1** (11 SP, dont 8 SP de nouveau travail) :
+**Sprint 1 « Chat feature »** (10 SP) :
 
 | Clé | Story | SP | Assignation | Statut |
 |---|---|---:|---|---|
-| `KAN-6` | CH1 Envoyer un message | 3 | MOHAMED ALI AYACHI | Done |
-| `KAN-7` | CH2 Lire la conversation | 2 | scottishpanda | Done |
-| `KAN-11` | CH3 Restreindre l'accès | 3 | Mohamed Amine | Done |
-| `KAN-8` | AV1 Vérifier UC6 | 3 | MOHAMED ALI AYACHI | Done |
+| `WS-3` | CH1 Envoyer un message | 3 | MOHAMED ALI AYACHI | Done |
+| `WS-4` | CH2 Lire la conversation | 2 | scottishpanda | Done |
+| `WS-5` | CH3 Restreindre l'accès | 3 | Mohamed Amine | Done |
+| `WS-6` | CH4 Pagination | 2 | scottishpanda | Done |
+| `WS-7` | CH5 Notification | 2 | Youssef Eladab | Done |
 
-**Sprint 2** (11 SP) :
-
-| Clé | Story | SP | Assignation | Statut |
-|---|---|---:|---|---|
-| `KAN-13` | AV2 Note moyenne | 2 | Mohamed Amine | Done |
-| `KAN-14` | AV3 Avis reçus sur un profil | 3 | bouslama akram | Done |
-| `KAN-12` | AV4 Avis d'un trajet | 2 | Youssef Eladab | Done |
-| `KAN-9` | CH4 Pagination | 2 | scottishpanda | Done |
-| `KAN-10` | CH5 Notification | 2 | Youssef Eladab | Done |
-
-**Sprint 3** (3 SP) :
+**Sprint 2 « Review feature »** (13 SP) :
 
 | Clé | Story | SP | Assignation | Statut |
 |---|---|---:|---|---|
-| `KAN-15` | AV5 Signaler un avis | 3 | bouslama akram | Done |
+| `WS-8` | AV1 Vérifier UC6 | 3 | MOHAMED ALI AYACHI | Done |
+| `WS-9` | AV2 Note moyenne | 2 | Mohamed Amine | Done |
+| `WS-10` | AV3 Avis reçus sur un profil | 3 | bouslama akram | Done |
+| `WS-11` | AV4 Avis d'un trajet | 2 | Youssef Eladab | Done |
+| `WS-12` | AV5 Signaler un avis | 3 | bouslama akram | Done |
 
 ### 3.4 Estimation en Story Points
 
 Échelle de **Fibonacci** (1, 2, 3, 5, 8), estimée en équipe lors du raffinement, en comparant à une story
-de référence (CH2 = 2 SP, un lecteur paginé simple). Le champ `Story Points` n'existe pas dans le projet
-Jira `KAN` : l'estimation est portée par l'étiquette `sp-N` et par la description de chaque ticket
-(`Estimation : N SP`). Voir `KAN-18`.
+de référence (CH2 = 2 SP, un lecteur paginé simple). L'estimation est portée par le champ Jira
+**Story point estimate** (`customfield_10016`) de chaque story du projet `WS`.
 
 ### 3.5 Critères d'acceptation
 
 Format général : *Étant donné [contexte], quand [action], alors [résultat observable].*
 
-**CH1 / `KAN-6`**
+**CH1 / `WS-3`**
 - Étant donné un trajet existant et un expéditeur participant, quand il appelle `POST /rides/{id}/messages`
   avec un contenu non vide, alors l'API répond `201` et enregistre le message avec `ride_id`, expéditeur,
   destinataire et `created_at`.
 - Étant donné un contenu vide ou dépassant 1 000 caractères, quand l'appel est fait, alors l'API répond
   `400` sans rien écrire.
 
-**CH2 / `KAN-7`**
+**CH2 / `WS-4`**
 - Étant donné un fil existant, quand un participant appelle `GET /rides/{id}/messages?with=<utilisateur>`,
   alors l'API répond `200` avec les messages du plus ancien au plus récent.
 - Étant donné un fil vide, quand un participant le lit, alors l'API répond `200` avec une liste vide.
 - Étant donné un utilisateur hors du fil, quand il lit, alors l'API répond `403`.
 
-**CH3 / `KAN-11`**
+**CH3 / `WS-5`**
 - Étant donné deux passagers du même trajet, quand l'un tente de lire le fil de l'autre, alors `403` et
   aucun message n'est révélé.
 - Étant donné un conducteur, quand il ouvre le fil d'un passager, alors il voit uniquement les messages de
@@ -254,27 +244,27 @@ Format général : *Étant donné [contexte], quand [action], alors [résultat o
 - Étant donné un utilisateur qui n'est ni le conducteur ni le passager, quand il tente d'écrire ou de lire,
   alors `403`.
 
-**CH4 / `KAN-9`** : `?limit=50&before=<curseur>` renvoie au plus `limit` messages sans doublon ni trou ;
+**CH4 / `WS-6`** : `?limit=50&before=<curseur>` renvoie au plus `limit` messages sans doublon ni trou ;
 `limit` par défaut 50, maximum 200 ; `limit` ou curseur invalide → `400`.
 
-**CH5 / `KAN-10`** : après l'écriture d'un message, un événement `message_received` part vers UC12 ;
+**CH5 / `WS-7`** : après l'écriture d'un message, un événement `message_received` part vers UC12 ;
 l'échec de notification ne remet pas en cause l'écriture (`201` quand même) ; sans URL configurée, le
 journal sert de repli (ADR 0013).
 
-**AV1 / `KAN-8`** : `POST /rides/{id}/ratings` accepte une note de 1 à 5 et un commentaire facultatif ; le
+**AV1 / `WS-8`** : `POST /rides/{id}/ratings` accepte une note de 1 à 5 et un commentaire facultatif ; le
 trajet doit être `COMPLETED` ; une évaluation par couple et par trajet ; pas d'auto-évaluation ni d'avis
 entre passagers.
 
-**AV2 / `KAN-13`** : `GET /users/{id}/reviews` renvoie `average`, `count` et la liste paginée ; moyenne
+**AV2 / `WS-9`** : `GET /users/{id}/reviews` renvoie `average`, `count` et la liste paginée ; moyenne
 arrondie à une décimale, `null` et `count = 0` sans avis ; utilisateur inconnu → `404` ; sans session → `401`.
 
-**AV3 / `KAN-14`** : la liste des avis reçus contient note, commentaire, trajet, auteur et date, du plus
+**AV3 / `WS-10`** : la liste des avis reçus contient note, commentaire, trajet, auteur et date, du plus
 récent au plus ancien ; pagination `limit`/`before`, défaut 50, max 200 ; valeurs invalides → `400`.
 
-**AV4 / `KAN-12`** : `GET /rides/{id}/reviews` renvoie les avis du trajet ; trajet non terminé → `409` ;
+**AV4 / `WS-11`** : `GET /rides/{id}/reviews` renvoie les avis du trajet ; trajet non terminé → `409` ;
 trajet inconnu → `404` ; non-participant → `403` ; sans session → `401`.
 
-**AV5 / `KAN-15`** : `POST /reviews/{id}/report` avec un motif non vide crée un signalement (`201`) ; un
+**AV5 / `WS-12`** : `POST /reviews/{id}/report` avec un motif non vide crée un signalement (`201`) ; un
 seul signalement par avis et par utilisateur (`409` au doublon) ; avis inconnu → `404` ; sans session →
 `401` ; le signalement ne supprime pas l'avis.
 
@@ -365,9 +355,10 @@ Une story est terminée lorsque :
 
 ### 4.1 Suivi des User Stories et des tâches
 
-- **Jira** : chaque story a un statut `À faire → En cours → Revue en cours → Terminé(e)` ; aucun passage
-  direct de `À faire` à `Terminé(e)`, pour que l'historique montre les étapes.
-- **Board** : colonnes To Do / In Progress / In Review / Done.
+- **Jira** : chaque story a un statut `To Do → In Progress → Done` ; aucun passage direct de `To Do` à
+  `Done`, pour que l'historique montre les étapes. Le projet `WS` ne propose pas de statut intermédiaire
+  « In Review » : la revue se fait dans la pull request GitHub avant la fusion.
+- **Board** : colonnes To Do / In Progress / Done.
 - **Git** : une branche par story, la clé Jira dans le commit et le titre de la PR, merge après CI verte.
 - **Assignation** : chaque story a un responsable (tableaux du §3.3), chaque membre a une story à la fois.
 
@@ -376,42 +367,40 @@ Une story est terminée lorsque :
 Le burndown suit la **charge restante** (SP non terminés) chaque jour, face à la ligne idéale qui va de la
 charge du sprint à zéro le dernier jour.
 
-| Sprint | Charge initiale | Charge restante finale | Léger |
+| Sprint | Charge initiale | Charge restante finale | Lecture |
 |---|---:|---:|---|
-| Sprint 1 | 11 SP | 0 SP | 100 % livré (tickets Done le 02/12) |
-| Sprint 2 | 11 SP | 0 SP | 100 % livré |
-| Sprint 3 | 3 SP | 0 SP | 100 % livré |
+| Sprint 1 « Chat feature » | 10 SP | 0 SP | 100 % livré |
+| Sprint 2 « Review feature » | 13 SP | 0 SP | 100 % livré |
 
-Le board `KAN` ne produisant pas le burndown Jira (board simple), cette courbe est reconstituée à partir
-des étiquettes `sp-N` et des statuts des tickets ; le mécanisme est le même que celui d'un burndown Jira.
+Le board Scrum de `WS` produit le burndown Jira à partir du champ Story point estimate et des statuts ;
+le tableau ci-dessus en est la transcription manuelle.
 
 ### 4.3 Sprint Reports
 
 | Sprint | Prévu | Réalisé | Écart | Commentaire |
 |---|---:|---:|---:|---|
-| 1 | 11 SP | 11 SP | 0 | Chat MVP livré + UC6 vérifié ; la story de vérification AV1 ne demande aucun code. |
-| 2 | 11 SP | 11 SP | 0 | 5 stories livrées, dont la pagination et la notification. |
-| 3 | 3 SP | 3 SP | 0 | Signalement d'avis. |
-| **Total** | **25 SP** | **25 SP** | **0** | 3 sprints sur 3 terminés. |
+| 1 | 10 SP | 10 SP | 0 | Chat de bout en bout : envoi, lecture, restriction d'accès, pagination, notification. |
+| 2 | 13 SP | 13 SP | 0 | Avis exploités : note moyenne, profil, trajet, signalement ; AV1 vérifie UC6 sans nouveau code. |
+| **Total** | **23 SP** | **23 SP** | **0** | 2 sprints sur 2 terminés. |
 
 ### 4.4 Comparaison prévu / réalisé
 
 ```text
 SP
-12 │  ███       ███
+14 │            ███
+12 │            ███
 10 │  ███       ███
  8 │  ███       ███
  6 │  ███       ███
- 4 │  ███       ███        █
- 2 │  ███       ███        █
- 0 └──────────────────────────
-      Sprint 1  Sprint 2  Sprint 3
+ 4 │  ███       ███
+ 2 │  ███       ███
+ 0 └────────────────────
+     Sprint 1   Sprint 2
 ```
 
-**Vélocité moyenne : 8,3 SP par sprint** (11, 11, 3). Le Sprint 3 est court en charge car il ne reste que
-la modération. Le vrai enseignement : le travail a été livré en deux jours, en avance sur le plan d'une
-semaine par sprint — la marge restante servait aux tests, à la revue et aux corrections (par exemple le
-bug KAN-16, corrigé dans la PR de CH3).
+**Vélocité moyenne : 11,5 SP par sprint** (10, 13). Les deux sprints ont livré l'intégralité de leur
+périmètre ; le Sprint 2 est plus chargé car il contient toutes les stories d'avis, y compris la
+vérification AV1.
 
 ---
 
@@ -419,40 +408,39 @@ bug KAN-16, corrigé dans la PR de CH3).
 
 ### 5.1 Configuration du projet
 
-| Élément | État dans `KAN` |
+| Élément | État dans `WS` |
 |---|---|
-| Projet | `KAN` « Wasalni », type software, board `KAN board` (id 1) |
-| Board | board **simple** (`type: simple`) : il **ne gère pas les sprints Jira** |
-| Types de tickets | Epic, Story, Task, Subtask — **pas de type Bug** |
-| Statuts | To Do / In Progress / In Review / Done (libellés français dans l'interface) |
-| Epics | `KAN-4` (avis), `KAN-5` (chat) |
-| Stories | `KAN-6` à `KAN-15`, toutes Done |
-| Tâches | `KAN-16` (bug, Done), `KAN-17` et `KAN-18` (processus, To Do) |
-| Versions (roadmap) | `v0.0-inception`, `v0.1-elaboration`, `v0.2-construction`, `v1.0-transition` |
-| Étiquettes | `feature`, `chat`, `avis`, `uc6`, `uc14`, `sp-N`, `sprint-N`, `bug`, `process`, `configuration` |
+| Projet | `WS` « Wasalni (scrum) », team-managed |
+| Board | board **Scrum** (id 3) : gestion native des sprints |
+| Statuts | To Do / In Progress / Done |
+| Epics | `WS-1` (chat), `WS-2` (avis), toutes deux Done |
+| Stories | `WS-3` à `WS-12`, toutes Done |
+| Estimation | champ **Story point estimate** (`customfield_10016`) |
+| Sprint | champ `customfield_10020` ; 2 sprints clôturés (« Chat feature », « Review feature ») |
+| Assignation | chaque story est assignée à un membre |
+| Versions (roadmap) | aucune version configurée dans `WS` ; les jalons `v0.0-inception` … `v1.0-transition` existent dans l'ancien projet `KAN` |
 
 ### 5.2 Ce qui est renseigné et ce qui est adapté
 
-- **Product Backlog** : rempli (2 Epics, 10 stories, 3 tâches), priorisé et ordonné.
-- **Estimation** : le champ Story Points n'existe pas → étiquettes `sp-N` et description.
-- **Sprints** : le board ne les gère pas → étiquettes `sprint-N`, objectifs et dates dans ce document.
-- **Roadmap** : 4 versions de jalon créées, alignées sur les tags Git ; les stories sont rattachées à
-  `v0.2-construction` et les tâches de processus à `v1.0-transition`.
+- **Product Backlog** : rempli (2 Epics, 10 stories), ordonné, estimé et priorisé.
+- **Estimation** : portée par le champ natif Story point estimate.
+- **Sprints** : 2 sprints Jira avec objectifs ; Sprint Backlogs dans le board.
 - **Assignation** : chaque story est assignée à un membre (voir §3.3).
-- **Board Scrum** : colonnes To Do / In Progress / In Review / Done, tenues à jour pendant le sprint.
+- **Board Scrum** : colonnes To Do / In Progress / Done, tenues à jour pendant le sprint.
+- **Roadmap** : à configurer (aucune version dans `WS`).
 
 ### 5.3 Blocages et actions
 
-| Ticket | Blocage | Action |
+| Sujet | Blocage | Action |
 |---|---|---|
-| `KAN-17` | Pas de type Bug dans le schéma | Ajouter « Bug » au schéma (admin Jira). En attendant, les anomalies sont des Tasks étiquetées `bug`. |
-| `KAN-18` | Pas de board Scrum ni de champ Story Points | Demander un board Scrum et le champ Story Points (admin Jira). En attendant : étiquettes. |
+| Statuts | Pas de statut « In Review » dans `WS` | Utiliser To Do / In Progress / Done ; la revue a lieu dans la PR GitHub. |
+| Dates des sprints | Les deux sprints Jira couvrent une seule journée (2026-12-08 → 2026-12-09) | Corriger les dates à la création du prochain sprint. |
+| Sprint 2 | « Review feature » a été clôturé par erreur (2026-12-09) | Jira ne rouvre pas un sprint clôturé ; l'historique est conservé, un nouveau sprint peut reprendre les tickets. |
 
 ### 5.4 Rapports Jira
 
-`Burndown Chart`, `Velocity Chart` et `Sprint Report` ne sont pas disponibles sur un board simple. Leurs
-équivalents manuels sont les tableaux du §4 (charge restante, vélocité, prévu/réalisé). Dès que `KAN-18`
-sera traité (board Scrum), ces rapports seront calculés automatiquement par Jira à partir des mêmes tickets.
+Le board Scrum de `WS` permet d'utiliser `Burndown Chart`, `Velocity Chart` et `Sprint Report`. Les
+tableaux du §4 en donnent la transcription manuelle (charge restante, vélocité 11,5, prévu/réalisé).
 
 ---
 
@@ -461,20 +449,19 @@ sera traité (board Scrum), ces rapports seront calculés automatiquement par Ji
 | Livrable demandé | Où il se trouve |
 |---|---|
 | Organisation de l'équipe SCRUM | ce document, §1 |
-| Product Goal et Product Backlog | §2.1–2.3 ; Jira `KAN` |
+| Product Goal et Product Backlog | §2.1–2.3 ; Jira `WS` |
 | Architecture et conception générale | §2.4–2.5 ; `docs/architecture.md`, `docs/uml/` |
 | Planification des Sprints et Sprint Backlogs | §3.1–3.3 |
-| User Stories et critères d'acceptation | §3.5 ; Jira `KAN-6` à `KAN-15` |
+| User Stories et critères d'acceptation | §3.5 ; Jira `WS-3` à `WS-12` |
 | Prototypes et maquettes | §3.6 |
 | Événements SCRUM | §3.8 |
 | Definition of Done | §3.7 |
 | Suivi et évaluation | §4 |
-| Projet Jira configuré | `KAN` (voir §5) |
+| Projet Jira configuré | `WS` (voir §5) |
 
 Documents liés : `docs/vision.md` (vision, acteurs, UC, priorisation, plan des phases),
 `docs/use-case-elaboration.md` (fiches UC), `docs/architecture.md` (architecture),
-`docs/adr/` (13 décisions), `docs/backlog-features.md` (plan détaillé du backlog chat/avis),
-`docs/uml/` (diagrammes PlantUML rendus).
+`docs/adr/` (13 décisions), `docs/uml/` (diagrammes PlantUML rendus).
 
 ---
 
@@ -482,7 +469,8 @@ Documents liés : `docs/vision.md` (vision, acteurs, UC, priorisation, plan des 
 
 - **A marché** : une architecture en couches testable sans base réelle ; la CI (`vet`, `gofmt`,
   `test -race`) a attrapé des défauts avant merge ; un ticket par story et une revue croisée.
-- **A coincé** : les limites du board Jira (sprints, Story Points, type Bug) ; une collision de merge sur
-  `routes.go` et `main.go` lors de deux stories parallèles.
-- **Actions** : traiter `KAN-17` et `KAN-18` avec l'admin Jira ; rebaser plus tôt avant d'ouvrir la PR ;
+- **A coincé** : les dates de sprint trop courtes et la clôture accidentelle du Sprint 2 ; une collision de
+  merge sur `routes.go` et `main.go` lors de stories parallèles ; la reprise des fonctions avis après une
+  remise à zéro du dépôt.
+- **Actions** : créer le prochain sprint avec des dates correctes ; rebaser plus tôt avant d'ouvrir la PR ;
   garder la règle d'un seul fil actif par couple (trajet, conducteur, passager).
