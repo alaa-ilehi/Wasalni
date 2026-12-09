@@ -51,7 +51,7 @@ func bancMessagesAvecDB(t *testing.T) (*httptest.Server, *sql.DB) {
 		Authentification: identitePartagee.auth,
 		Trajets:          application.NouveauPublierTrajet(trajets, horlogeFigee{}),
 		Reservations:     application.NouveauReserverPlace(trajets, reservations, notificateurMuet{}),
-		Messages:         application.NouveauEnvoyerMessage(trajets, reservations, messages),
+		Messages:         application.NouveauEnvoyerMessage(trajets, reservations, messages, nil),
 		Conversations: application.NouveauLireConversation(
 			trajets, reservations, messages, identites,
 		),

@@ -25,7 +25,8 @@ func (i identitesConversation) ParIdentifiant(_ context.Context, identifiant str
 }
 
 func lireConversationDeTest() (application.LireConversation, *reservationsFausses, *messagesFaux) {
-	_, trajets, reservations, messages := bancMessage()
+	_, _, reservations, messages := bancMessage()
+	trajets := trajetsDuBanc()
 	identites := identitesConversation{
 		"alice": {Identifiant: "alice"},
 		"bob":   {Identifiant: "bob"},

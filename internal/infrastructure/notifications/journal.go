@@ -52,3 +52,12 @@ func (j *Journal) NotifierAnnulation(_ context.Context, reservation domain.Reser
 		"passager", reservation.Passager)
 	return nil
 }
+
+func (j *Journal) NotifierMessage(_ context.Context, message domain.Message) error {
+	j.journal.Info("message reçu; notification au destinataire à transmettre par UC12",
+		"message", message.Identifiant,
+		"trajet", message.Trajet,
+		"expediteur", message.Expediteur,
+		"destinataire", message.Destinataire)
+	return nil
+}

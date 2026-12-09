@@ -29,11 +29,14 @@ func NouveauWebhook(url string) *Webhook {
 
 // evenement est le corps envoyé : le nom de l'événement et les identifiants du journal.
 type evenement struct {
-	Evenement   string `json:"event"`
-	Reservation string `json:"reservation,omitempty"`
-	Trajet      string `json:"ride,omitempty"`
-	Passager    string `json:"passenger,omitempty"`
-	Conducteur  string `json:"driver,omitempty"`
+	Evenement    string `json:"event"`
+	Reservation  string `json:"reservation,omitempty"`
+	Trajet       string `json:"ride,omitempty"`
+	Passager     string `json:"passenger,omitempty"`
+	Conducteur   string `json:"driver,omitempty"`
+	Message      string `json:"message,omitempty"`
+	Expediteur   string `json:"sender,omitempty"`
+	Destinataire string `json:"recipient,omitempty"`
 }
 
 func (w *Webhook) NotifierReservation(ctx context.Context, reservation domain.Reservation) error {
@@ -75,6 +78,16 @@ func (w *Webhook) NotifierSuppressionTrajet(ctx context.Context, trajet domain.T
 		Evenement:  "ride_deleted",
 		Trajet:     trajet.Identifiant,
 		Conducteur: trajet.Conducteur,
+	})
+}
+
+func (w *Webhook) NotifierMessage(ctx context.Context, message domain.Message) error {
+	return w.livrer(ctx, evenement{
+		Evenement:    "message_received",
+		Message:      message.Identifiant,
+		Trajet:       message.Trajet,
+		Expediteur:   message.Expediteur,
+		Destinataire: message.Destinataire,
 	})
 }
 

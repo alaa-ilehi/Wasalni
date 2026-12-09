@@ -37,6 +37,7 @@ func capturer(t *testing.T, statut int, corps *string) *httptest.Server {
 func TestChaqueEvenementEstLivre(t *testing.T) {
 	reservation := domain.Reservation{Identifiant: "r1", Trajet: "t1", Passager: "alice"}
 	trajet := domain.Trajet{Identifiant: "t1", Conducteur: "bob"}
+	message := domain.Message{Identifiant: "m1", Trajet: "t1", Expediteur: "alice", Destinataire: "bob"}
 
 	cas := map[string]struct {
 		appeler func(*Webhook) error
@@ -61,6 +62,10 @@ func TestChaqueEvenementEstLivre(t *testing.T) {
 		"trajet supprimé": {
 			appeler: func(w *Webhook) error { return w.NotifierSuppressionTrajet(context.Background(), trajet) },
 			attendu: `{"event":"ride_deleted","ride":"t1","driver":"bob"}`,
+		},
+		"message reçu": {
+			appeler: func(w *Webhook) error { return w.NotifierMessage(context.Background(), message) },
+			attendu: `{"event":"message_received","ride":"t1","message":"m1","sender":"alice","recipient":"bob"}`,
 		},
 	}
 
