@@ -62,9 +62,10 @@ func (uc EnvoyerMessage) Executer(
 	if err != nil {
 		return domain.Message{}, err
 	}
-	// La notification part après l'écriture et ne peut pas la perdre (ADR 0007).
+	// La notification part après l'écriture et ne peut pas la perdre (ADR 0007) ; elle survit à
+	// l'annulation de la requête du client, et reste bornée par le délai du client d'envoi.
 	if uc.notificateur != nil {
-		if err := uc.notificateur.NotifierMessage(ctx, enregistre); err != nil {
+		if err := uc.notificateur.NotifierMessage(context.WithoutCancel(ctx), enregistre); err != nil {
 			slog.Warn("notification de message échouée",
 				"message", enregistre.Identifiant, "trajet", enregistre.Trajet,
 				"destinataire", enregistre.Destinataire, "erreur", err)

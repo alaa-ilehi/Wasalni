@@ -81,9 +81,9 @@ func TestLeJournalInscritChaqueEvenement(t *testing.T) {
 			message:   "trajet supprimé; notification aux passagers à transmettre par UC12",
 			attributs: map[string]string{"trajet": "t1", "conducteur": "bob"},
 		},
-		"message reçu": {
+		"message envoyé": {
 			appeler:   func(j *notifications.Journal) error { return j.NotifierMessage(context.Background(), message) },
-			message:   "message reçu; notification au destinataire à transmettre par UC12",
+			message:   "message envoyé; notification au destinataire à transmettre par UC12",
 			attributs: map[string]string{"message": "m1", "trajet": "t1", "expediteur": "alice", "destinataire": "bob"},
 		},
 	}

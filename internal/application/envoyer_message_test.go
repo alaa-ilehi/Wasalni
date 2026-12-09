@@ -50,10 +50,12 @@ func (m *messagesFaux) ParFil(_ context.Context, trajet, premier, second string,
 // notificateurMessageFaux : port NotificateurMessage en mémoire.
 type notificateurMessageFaux struct {
 	notifies []domain.Message
+	appels   int
 	erreur   error
 }
 
 func (n *notificateurMessageFaux) NotifierMessage(_ context.Context, message domain.Message) error {
+	n.appels++
 	if n.erreur != nil {
 		return n.erreur
 	}
@@ -203,6 +205,9 @@ func TestEnvoyerMessageGardeLeMessageSiLaNotificationEchoue(t *testing.T) {
 	}
 	if message.Identifiant != "msg-1" || len(messages.enregistres) != 1 {
 		t.Errorf("message = %+v, enregistrés = %d", message, len(messages.enregistres))
+	}
+	if notificateur.appels != 1 {
+		t.Errorf("appels de notification = %d, attendu 1", notificateur.appels)
 	}
 }
 
