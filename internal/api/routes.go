@@ -27,9 +27,15 @@ type Deps struct {
 	Terminaisons   application.TerminerTrajet
 	GestionTrajets application.GererTrajet
 	Evaluations    application.EvaluerParticipant
+	// AvisTrajet : KAN-12, lecture des avis d'un trajet terminé.
+	AvisTrajet application.ListerAvisTrajet
 	// Messages : UC14, envoi d'un message sur un trajet.
 	Messages      application.EnvoyerMessage
 	Conversations application.LireConversation
+	// AvisRecus : AV2, lecture des avis reçus par un utilisateur et de leur moyenne.
+	AvisRecus application.VoirAvisRecus
+	// Signalements : AV5, signalement d'un avis inapproprié.
+	Signalements application.SignalerAvis
 	// MesTrajets et MesReservations : UC10, listes de l'appelant uniquement.
 	MesTrajets      application.MesTrajets
 	MesReservations application.MesReservations
@@ -59,8 +65,11 @@ func Routes(deps Deps) http.Handler {
 	mux.HandleFunc("DELETE /rides/{id}", supprimerTrajet(deps.GestionTrajets, deps.Authentification))
 	mux.HandleFunc("DELETE /bookings/{id}", annulerReservation(deps.Annulations, deps.Authentification))
 	mux.HandleFunc("POST /rides/{id}/ratings", enregistrerEvaluation(deps.Evaluations, deps.Authentification))
+	mux.HandleFunc("GET /rides/{id}/reviews", listerAvisTrajet(deps.AvisTrajet, deps.Authentification))
 	mux.HandleFunc("POST /rides/{id}/messages", envoyerMessage(deps.Messages, deps.Authentification))
 	mux.HandleFunc("GET /rides/{id}/messages", lireConversation(deps.Conversations, deps.Authentification))
+	mux.HandleFunc("GET /users/{id}/reviews", listerAvisRecus(deps.AvisRecus, deps.Authentification))
+	mux.HandleFunc("POST /reviews/{id}/report", signalerAvis(deps.Signalements, deps.Authentification))
 	return mux
 }
 

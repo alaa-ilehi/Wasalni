@@ -33,6 +33,18 @@ func (e evaluationsEnMemoire) Moyenne(_ context.Context, identifiant string) (fl
 	return 0, 0, nil
 }
 
+func (e evaluationsEnMemoire) ParCible(_ context.Context, cible string, _ int, _ string) (domain.PageEvaluations, error) {
+	page := domain.PageEvaluations{Evaluations: []domain.Evaluation{}}
+	if note, ok := e.notes[cible]; ok {
+		page.Evaluations = append(page.Evaluations, domain.Evaluation{Cible: cible, Note: int(note)})
+	}
+	return page, nil
+}
+
+func (evaluationsEnMemoire) ParTrajet(_ context.Context, _ string) ([]domain.Evaluation, error) {
+	return []domain.Evaluation{}, nil
+}
+
 // bancEvaluations : tous les cas câblés sur la même base SQLite, comme dans cmd/wasalni.
 func bancEvaluations(t *testing.T) (*httptest.Server, *sql.DB) {
 	t.Helper()
@@ -53,6 +65,9 @@ func bancEvaluations(t *testing.T) (*httptest.Server, *sql.DB) {
 		Details:          application.NouveauConsulterTrajet(trajets, profils, evaluations),
 		Reservations:     application.NouveauReserverPlace(trajets, reservations, notificateurMuet{}),
 		Evaluations:      application.NouveauEvaluerParticipant(trajets, reservations, evaluations),
+		AvisRecus:        application.NouveauVoirAvisRecus(profils, evaluations),
+		AvisTrajet:       application.NouveauListerAvisTrajet(trajets, reservations, evaluations),
+		Signalements:     application.NouveauSignalerAvis(sqlite.NouveauSignalementRepository(db)),
 	}))
 	t.Cleanup(serveur.Close)
 	return serveur, db
@@ -138,6 +153,48 @@ func TestEvaluerParticipantsEtLireLaMoyenneDansUC7(t *testing.T) {
 	}
 	if note := conducteur["rating"]; note != float64(4.5) {
 		t.Errorf("note du conducteur = %v, attendu 4.5", note)
+	}
+}
+
+// TestAV1NoterLAutrePartieApresUnTrajetTermine matérialise la vérification
+// KAN-8 (AV1) : après la fin du trajet, chaque partie peut noter l'autre et
+// les moyennes sont calculées à partir des évaluations enregistrées.
+func TestAV1NoterLAutrePartieApresUnTrajetTermine(t *testing.T) {
+	serveur, db := bancEvaluations(t)
+	trajet := publierEtTerminer(t, serveur, db, "bob")
+
+	// Le passager note le conducteur.
+	statut, charge := postEvaluation(t, serveur, trajet, "bob", `{"score":5,"comment":"ponctuel","target":"alice"}`)
+	if statut != http.StatusCreated {
+		t.Fatalf("note du passager vers le conducteur : statut = %d, corps = %v", statut, charge)
+	}
+	if charge["evaluator"] != "bob" || charge["target"] != "alice" {
+		t.Errorf("évaluation du passager = %v", charge)
+	}
+
+	// Le conducteur note le passager.
+	statut, charge = postEvaluation(t, serveur, trajet, "alice", `{"score":4,"target":"bob"}`)
+	if statut != http.StatusCreated {
+		t.Fatalf("note du conducteur vers le passager : statut = %d, corps = %v", statut, charge)
+	}
+	if charge["evaluator"] != "alice" || charge["target"] != "bob" {
+		t.Errorf("évaluation du conducteur = %v", charge)
+	}
+
+	depot := sqlite.NouveauEvaluationRepository(db)
+	moyenne, nombre, err := depot.Moyenne(context.Background(), "alice")
+	if err != nil {
+		t.Fatalf("moyenne d'alice : %v", err)
+	}
+	if moyenne != 5 || nombre != 1 {
+		t.Errorf("moyenne d'alice = %.1f sur %d note(s), attendu 5 sur 1", moyenne, nombre)
+	}
+	moyenne, nombre, err = depot.Moyenne(context.Background(), "bob")
+	if err != nil {
+		t.Fatalf("moyenne de bob : %v", err)
+	}
+	if moyenne != 4 || nombre != 1 {
+		t.Errorf("moyenne de bob = %.1f sur %d note(s), attendu 4 sur 1", moyenne, nombre)
 	}
 }
 

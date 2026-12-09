@@ -85,3 +85,66 @@ func TestMoyenneSansEvaluation(t *testing.T) {
 		t.Errorf("moyenne = %.1f sur %d notes, attendu 0 sur 0", moyenne, nombre)
 	}
 }
+
+func TestParTrajetTrieParDatePuisIdentifiant(t *testing.T) {
+	ctx := context.Background()
+	db, depot := baseEvaluation(t)
+	if _, err := db.Exec(`INSERT INTO rides (id, driver, origin, destination, departure,
+seats_total, seats_available, price, status)
+VALUES ('t2', 'alice', 'Lyon', 'Grenoble', '2026-12-02T08:30:00Z', 3, 2, 12.5, 'COMPLETED')`); err != nil {
+		t.Fatalf("création du trajet secondaire : %v", err)
+	}
+	const insertion = `
+INSERT INTO ratings (id, ride_id, evaluator, target, score, comment, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)`
+	for _, evaluation := range []struct {
+		id, rideID, evaluator, target, comment, createdAt string
+		score                                             int
+	}{
+		{"a", "t1", "bob", "alice", "ancien identifiant", "2026-12-01T10:00:00Z", 4},
+		{"z", "t1", "carol", "alice", "identifiant supérieur", "2026-12-01T10:00:00Z", 5},
+		{"old", "t1", "dave", "alice", "", "2026-12-01T09:00:00Z", 3},
+		{"other", "t2", "erin", "alice", "", "2026-12-01T11:00:00Z", 2},
+	} {
+		if _, err := db.Exec(insertion, evaluation.id, evaluation.rideID, evaluation.evaluator,
+			evaluation.target, evaluation.score, evaluation.comment, evaluation.createdAt); err != nil {
+			t.Fatalf("insertion de %s : %v", evaluation.id, err)
+		}
+	}
+
+	evaluations, err := depot.ParTrajet(ctx, "t1")
+	if err != nil {
+		t.Fatalf("lecture des évaluations : %v", err)
+	}
+	if len(evaluations) != 3 {
+		t.Fatalf("nombre d'évaluations = %d, attendu 3 (%+v)", len(evaluations), evaluations)
+	}
+	for i, identifiant := range []string{"z", "a", "old"} {
+		if evaluations[i].Identifiant != identifiant {
+			t.Errorf("évaluation %d = %q, attendu %q", i, evaluations[i].Identifiant, identifiant)
+		}
+		if evaluations[i].Trajet != "t1" {
+			t.Errorf("trajet de l'évaluation %q = %q, attendu t1", identifiant, evaluations[i].Trajet)
+		}
+	}
+	if evaluations[0].Evaluateur != "carol" || evaluations[0].Cible != "alice" ||
+		evaluations[0].Note != 5 || evaluations[0].Commentaire != "identifiant supérieur" ||
+		evaluations[0].CreeLe.IsZero() {
+		t.Errorf("évaluation décodée incomplète : %+v", evaluations[0])
+	}
+	if evaluations[2].Commentaire != "" {
+		t.Errorf("commentaire absent = %q, attendu vide", evaluations[2].Commentaire)
+	}
+}
+
+func TestParTrajetSansAvisRendUneListeVide(t *testing.T) {
+	_, depot := baseEvaluation(t)
+
+	evaluations, err := depot.ParTrajet(context.Background(), "t1")
+	if err != nil {
+		t.Fatalf("lecture des évaluations : %v", err)
+	}
+	if evaluations == nil || len(evaluations) != 0 {
+		t.Errorf("évaluations = %#v, attendu une liste vide non nulle", evaluations)
+	}
+}

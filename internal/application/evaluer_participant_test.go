@@ -45,6 +45,32 @@ func (e *evaluationsFausses) Moyenne(_ context.Context, identifiant string) (flo
 	return 0, 0, nil
 }
 
+func (e *evaluationsFausses) ParCible(_ context.Context, cible string, _ int, _ string) (domain.PageEvaluations, error) {
+	if e.erreur != nil {
+		return domain.PageEvaluations{}, e.erreur
+	}
+	page := domain.PageEvaluations{Evaluations: []domain.Evaluation{}}
+	for _, evaluation := range e.creees {
+		if evaluation.Cible == cible {
+			page.Evaluations = append(page.Evaluations, evaluation)
+		}
+	}
+	return page, nil
+}
+
+func (e *evaluationsFausses) ParTrajet(_ context.Context, trajetID string) ([]domain.Evaluation, error) {
+	if e.erreur != nil {
+		return nil, e.erreur
+	}
+	evaluations := make([]domain.Evaluation, 0)
+	for _, evaluation := range e.creees {
+		if evaluation.Trajet == trajetID {
+			evaluations = append(evaluations, evaluation)
+		}
+	}
+	return evaluations, nil
+}
+
 func trajetTermine(id, conducteur string) domain.Trajet {
 	trajet := trajetPublie(id, conducteur)
 	trajet.Statut = domain.TrajetTermine

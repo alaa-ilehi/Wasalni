@@ -64,11 +64,22 @@ type MessageRepository interface {
 	ParFil(ctx context.Context, trajet, premier, second string, criteres CriteresFil) (PageMessages, error)
 }
 
-// EvaluationRepository : écriture et agrégation des évaluations de UC6.
+// EvaluationRepository : écriture, agrégation et lecture des évaluations de UC6.
 // Contrat : Enregistrer échoue avec domain.ErrEvaluationDejaFaite si le couple
 // (trajet, évaluateur, cible) existe déjà ; Moyenne rend la note moyenne arrondie à une décimale
-// et le nombre d'évaluations reçues par l'utilisateur (zéro si aucune).
+// et le nombre d'évaluations reçues par l'utilisateur (zéro si aucune) ; ParCible liste les avis reçus
+// du plus récent au plus ancien, page par page, le curseur avant désignant le dernier avis déjà lu (AV3) ;
+// ParTrajet liste les avis du plus récent au plus ancien et rend une liste vide sans avis.
 type EvaluationRepository interface {
 	Enregistrer(ctx context.Context, e Evaluation) (Evaluation, error)
 	Moyenne(ctx context.Context, identifiant string) (float64, int, error)
+	ParCible(ctx context.Context, cible string, limite int, avant string) (PageEvaluations, error)
+	ParTrajet(ctx context.Context, trajetID string) ([]Evaluation, error)
+}
+
+// SignalementRepository : enregistrement des signalements d'avis (AV5).
+// Contrat : Enregistrer échoue avec domain.ErrAvisIntrouvable si l'avis n'existe pas et avec
+// domain.ErrSignalementDejaFait si l'auteur a déjà signalé cet avis ; l'avis lui-même n'est jamais modifié.
+type SignalementRepository interface {
+	Enregistrer(ctx context.Context, s Signalement) (Signalement, error)
 }
