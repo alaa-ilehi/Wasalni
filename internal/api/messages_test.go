@@ -295,7 +295,10 @@ func lirePageFil(
 	trajet, limite, avant string,
 ) (int, []map[string]any, string, map[string]any) {
 	t.Helper()
-	chemin := serveur.URL + "/rides/" + trajet + "/messages?with=alice&limit=" + url.QueryEscape(limite)
+	chemin := serveur.URL + "/rides/" + trajet + "/messages?with=alice"
+	if limite != "" {
+		chemin += "&limit=" + url.QueryEscape(limite)
+	}
 	if avant != "" {
 		chemin += "&before=" + url.QueryEscape(avant)
 	}
@@ -334,16 +337,20 @@ func TestLireConversationPagineSansDoublonNiTrou(t *testing.T) {
 		t.Fatalf("réservation de bob : statut = %d, corps = %v", statut, corps)
 	}
 	const total = 5
+	// m2 et m3 partagent le même horodatage (la seconde est la précision de la base) : c'est
+	// l'identifiant qui départage, sans quoi une page pourrait dupliquer ou perdre un message.
+	horodatages := map[int]string{1: "2026-12-01T09:01:00Z", 2: "2026-12-01T09:02:00Z", 3: "2026-12-01T09:02:00Z", 4: "2026-12-01T09:04:00Z", 5: "2026-12-01T09:05:00Z"}
 	for i := 1; i <= total; i++ {
 		if _, err := db.Exec(`INSERT INTO messages (id, ride_id, sender, recipient, content, created_at)
 VALUES (?, ?, ?, ?, ?, ?)`,
 			fmt.Sprintf("m%d", i), trajet, "bob", "alice", fmt.Sprintf("message %d", i),
-			fmt.Sprintf("2026-12-01T09:%02d:00Z", i)); err != nil {
+			horodatages[i]); err != nil {
 			t.Fatalf("création du message %d : %v", i, err)
 		}
 	}
 
-	// limit=2 sur 5 messages : les deux plus récents, puis les deux précédents, puis le plus ancien.
+	// limit=2 sur 5 messages : les deux plus récents, puis les deux précédents (m3 avant m2 à
+	// horodatage égal), puis le plus ancien.
 	attendues := [][]string{{"m4", "m5"}, {"m2", "m3"}, {"m1"}}
 	avant := ""
 	for numero, attendue := range attendues {

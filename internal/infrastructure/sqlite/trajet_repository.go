@@ -345,10 +345,13 @@ func decoderCurseur(curseur string) (string, string, error) {
 	if !trouve || identifiant == "" {
 		return "", "", domain.ErrCurseurInvalide
 	}
-	if _, err := time.Parse(time.RFC3339, depart); err != nil {
+	instant, err := time.Parse(time.RFC3339, depart)
+	if err != nil {
 		return "", "", domain.ErrCurseurInvalide
 	}
-	return depart, identifiant, nil
+	// La base stocke des horodatages UTC : un curseur avec décalage horaire serait comparé
+	// lexicographiquement et sauterait ou dupliquerait des lignes.
+	return instant.UTC().Format(time.RFC3339), identifiant, nil
 }
 
 // ParConducteur : trajets d'un conducteur, supprimés exclus, tous statuts (UC10).

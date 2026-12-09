@@ -91,6 +91,9 @@ func (r *MessageRepository) ParFil(ctx context.Context, trajet, premier, second 
 	if limite <= 0 {
 		limite = domain.LimiteFilParDefaut
 	}
+	if limite > domain.LimiteFilMax {
+		limite = domain.LimiteFilMax
+	}
 	requete := requeteParFil
 	arguments := []any{trajet, premier, second, second, premier}
 	if criteres.Avant != "" {
