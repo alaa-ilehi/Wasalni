@@ -93,6 +93,10 @@ CREATE INDEX IF NOT EXISTS messages_thread
 
 CREATE INDEX IF NOT EXISTS messages_thread_inverse
     ON messages (ride_id, recipient, sender, created_at, id);
+
+-- Lecture paginée du fil : filtre par trajet, tri (created_at DESC, id DESC) servi par l'index.
+CREATE INDEX IF NOT EXISTS messages_ride_order
+    ON messages (ride_id, created_at, id);
 `
 
 // Schema de l'authentification (UC13). Le compte et le profil sont séparés : un identifiant peut

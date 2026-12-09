@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -286,3 +287,128 @@ func TestLireConversationRefuseLesSaisiesEtLesAccesInvalides(t *testing.T) {
 }
 
 func stringPointeur(valeur string) *string { return &valeur }
+
+// lirePageFil : GET du fil de bob avec alice, avec pagination ; rend statut, messages, curseur suivant et erreur.
+func lirePageFil(
+	t *testing.T,
+	serveur *httptest.Server,
+	trajet, limite, avant string,
+) (int, []map[string]any, string, map[string]any) {
+	t.Helper()
+	chemin := serveur.URL + "/rides/" + trajet + "/messages?with=alice"
+	if limite != "" {
+		chemin += "&limit=" + url.QueryEscape(limite)
+	}
+	if avant != "" {
+		chemin += "&before=" + url.QueryEscape(avant)
+	}
+	requete, err := http.NewRequest(http.MethodGet, chemin, nil)
+	if err != nil {
+		t.Fatalf("requête : %v", err)
+	}
+	requete.Header.Set(api.EnTeteAutorisation, autorisationDe(t, "bob"))
+	reponse, err := http.DefaultClient.Do(requete)
+	if err != nil {
+		t.Fatalf("appel : %v", err)
+	}
+	defer reponse.Body.Close()
+	brut, err := io.ReadAll(reponse.Body)
+	if err != nil {
+		t.Fatalf("lecture de la réponse : %v", err)
+	}
+	if reponse.StatusCode != http.StatusOK {
+		var corps map[string]any
+		if err := json.Unmarshal(brut, &corps); err != nil {
+			t.Fatalf("décodage de l'erreur : %v", err)
+		}
+		return reponse.StatusCode, nil, "", corps
+	}
+	var messages []map[string]any
+	if err := json.Unmarshal(brut, &messages); err != nil {
+		t.Fatalf("décodage de la page : %v", err)
+	}
+	return reponse.StatusCode, messages, reponse.Header.Get("X-Next-Cursor"), nil
+}
+
+func TestLireConversationPagineSansDoublonNiTrou(t *testing.T) {
+	serveur, db := bancMessagesAvecDB(t)
+	trajet := publierTrajetChat(t, serveur)
+	if statut, corps := postReservation(t, serveur, trajet, "bob"); statut != http.StatusCreated {
+		t.Fatalf("réservation de bob : statut = %d, corps = %v", statut, corps)
+	}
+	const total = 5
+	// m2 et m3 partagent le même horodatage (la seconde est la précision de la base) : c'est
+	// l'identifiant qui départage, sans quoi une page pourrait dupliquer ou perdre un message.
+	horodatages := map[int]string{1: "2026-12-01T09:01:00Z", 2: "2026-12-01T09:02:00Z", 3: "2026-12-01T09:02:00Z", 4: "2026-12-01T09:04:00Z", 5: "2026-12-01T09:05:00Z"}
+	for i := 1; i <= total; i++ {
+		if _, err := db.Exec(`INSERT INTO messages (id, ride_id, sender, recipient, content, created_at)
+VALUES (?, ?, ?, ?, ?, ?)`,
+			fmt.Sprintf("m%d", i), trajet, "bob", "alice", fmt.Sprintf("message %d", i),
+			horodatages[i]); err != nil {
+			t.Fatalf("création du message %d : %v", i, err)
+		}
+	}
+
+	// limit=2 sur 5 messages : les deux plus récents, puis les deux précédents (m3 avant m2 à
+	// horodatage égal), puis le plus ancien.
+	attendues := [][]string{{"m4", "m5"}, {"m2", "m3"}, {"m1"}}
+	avant := ""
+	for numero, attendue := range attendues {
+		statut, messages, suivant, erreur := lirePageFil(t, serveur, trajet, "2", avant)
+		if statut != http.StatusOK {
+			t.Fatalf("page %d : statut = %d, erreur = %v", numero+1, statut, erreur)
+		}
+		if len(messages) != len(attendue) {
+			t.Fatalf("page %d : %d messages, attendu %d", numero+1, len(messages), len(attendue))
+		}
+		for i, message := range messages {
+			if message["id"] != attendue[i] {
+				t.Fatalf("page %d : ids = %v, attendu %v", numero+1, idsDe(messages), attendue)
+			}
+		}
+		derniere := numero == len(attendues)-1
+		if derniere && suivant != "" {
+			t.Fatalf("dernière page : curseur suivant = %q, attendu absent", suivant)
+		}
+		if !derniere && suivant == "" {
+			t.Fatalf("page %d : curseur suivant absent alors qu'il reste des messages", numero+1)
+		}
+		avant = suivant
+	}
+}
+
+func idsDe(messages []map[string]any) []string {
+	ids := make([]string, 0, len(messages))
+	for _, message := range messages {
+		identifiant, _ := message["id"].(string)
+		ids = append(ids, identifiant)
+	}
+	return ids
+}
+
+func TestLireConversationRefuseUnePaginationInvalide(t *testing.T) {
+	serveur := bancMessages(t)
+	trajet := publierTrajetChat(t, serveur)
+	if statut, corps := postReservation(t, serveur, trajet, "bob"); statut != http.StatusCreated {
+		t.Fatalf("réservation de bob : statut = %d, corps = %v", statut, corps)
+	}
+
+	cas := []struct {
+		nom    string
+		limite string
+		avant  string
+	}{
+		{"limite nulle", "0", ""},
+		{"limite trop grande", fmt.Sprint(domain.LimiteFilMax + 1), ""},
+		{"limite non numérique", "abc", ""},
+		{"curseur invalide", "2", "pas-un-curseur"},
+	}
+	for _, c := range cas {
+		t.Run(c.nom, func(t *testing.T) {
+			statut, _, _, corps := lirePageFil(t, serveur, trajet, c.limite, c.avant)
+			if statut != http.StatusBadRequest {
+				t.Fatalf("statut = %d, attendu 400 (corps %v)", statut, corps)
+			}
+		})
+	}
+}

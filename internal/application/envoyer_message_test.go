@@ -36,15 +36,15 @@ func (m *messagesFaux) ExisteEntre(_ context.Context, trajet, premier, second st
 	return m.couples[trajet+"|"+premier+"|"+second] || m.couples[trajet+"|"+second+"|"+premier], nil
 }
 
-func (m *messagesFaux) ParFil(_ context.Context, trajet, premier, second string) ([]domain.Message, error) {
+func (m *messagesFaux) ParFil(_ context.Context, trajet, premier, second string, _ domain.CriteresFil) (domain.PageMessages, error) {
 	if m.erreur != nil {
-		return nil, m.erreur
+		return domain.PageMessages{}, m.erreur
 	}
 	messages := m.fils[trajet+"|"+premier+"|"+second]
 	if messages == nil {
 		messages = m.fils[trajet+"|"+second+"|"+premier]
 	}
-	return append([]domain.Message{}, messages...), nil
+	return domain.PageMessages{Messages: append([]domain.Message{}, messages...)}, nil
 }
 
 func bancMessage() (application.EnvoyerMessage, *trajetsFaux, *reservationsFausses, *messagesFaux) {

@@ -2,7 +2,9 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/alaa-ilehi/wasalni/internal/application"
@@ -69,7 +71,23 @@ func envoyerMessage(envoyer application.EnvoyerMessage, auth application.Authent
 	}
 }
 
-// lireConversation : GET /rides/{id}/messages?with=<utilisateur> (UC14 CH2).
+// enTeteCurseurFil porte le curseur de la page suivante (plus ancienne), absent sur la dernière page.
+const enTeteCurseurFil = "X-Next-Cursor"
+
+// lireLimiteFil : absent veut dire « la limite par défaut de l'adaptateur » ; hors bornes est une saisie invalide.
+func lireLimiteFil(brut string) (int, error) {
+	if brut == "" {
+		return 0, nil
+	}
+	limite, err := strconv.Atoi(brut)
+	if err != nil || limite < 1 || limite > domain.LimiteFilMax {
+		return 0, fmt.Errorf("%w : la limite doit être comprise entre 1 et %d",
+			domain.ErrMessageInvalide, domain.LimiteFilMax)
+	}
+	return limite, nil
+}
+
+// lireConversation : GET /rides/{id}/messages?with=<utilisateur>&limit=&before= (UC14 CH2, pagination CH4).
 func lireConversation(lire application.LireConversation, auth application.Authentification) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		acteur, err := identite(r, auth)
@@ -78,19 +96,30 @@ func lireConversation(lire application.LireConversation, auth application.Authen
 			return
 		}
 
-		messages, err := lire.Executer(
+		parametres := r.URL.Query()
+		limite, err := lireLimiteFil(parametres.Get("limit"))
+		if err != nil {
+			repondreErreur(w, err)
+			return
+		}
+
+		page, err := lire.Executer(
 			r.Context(),
 			acteur,
 			r.PathValue("id"),
-			r.URL.Query().Get("with"),
+			parametres.Get("with"),
+			domain.CriteresFil{Limite: limite, Avant: parametres.Get("before")},
 		)
 		if err != nil {
 			repondreErreur(w, err)
 			return
 		}
 
-		reponse := make([]messageReponseJSON, 0, len(messages))
-		for _, message := range messages {
+		if page.CurseurSuivant != "" {
+			w.Header().Set(enTeteCurseurFil, page.CurseurSuivant)
+		}
+		reponse := make([]messageReponseJSON, 0, len(page.Messages))
+		for _, message := range page.Messages {
 			reponse = append(reponse, messageVersJSON(message))
 		}
 		repondreJSON(w, http.StatusOK, reponse)

@@ -56,11 +56,12 @@ type ReservationRepository interface {
 // MessageRepository : écriture et lecture des messages de UC14.
 // Contrat : Enregistrer écrit un message et rend l'enregistrement créé, identifiant et horodatage
 // compris ; ExisteEntre dit si un fil existe déjà entre deux utilisateurs sur un trajet, dans un sens
-// ou dans l'autre ; ParFil rend les messages du fil dans l'ordre chronologique, slice vide comprise.
+// ou dans l'autre ; ParFil rend une page du fil, du plus ancien au plus récent, slice vide comprise,
+// et échoue avec ErrCurseurInvalide quand le curseur ne vient pas de l'adaptateur.
 type MessageRepository interface {
 	Enregistrer(ctx context.Context, m Message) (Message, error)
 	ExisteEntre(ctx context.Context, trajet, premier, second string) (bool, error)
-	ParFil(ctx context.Context, trajet, premier, second string) ([]Message, error)
+	ParFil(ctx context.Context, trajet, premier, second string, criteres CriteresFil) (PageMessages, error)
 }
 
 // EvaluationRepository : écriture et agrégation des évaluations de UC6.

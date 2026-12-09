@@ -24,6 +24,8 @@ func TestLesLecturesPubliquesUtilisentUnIndex(t *testing.T) {
 		index   string
 		// balayage : le balayage complet que l'index doit éviter (« SCAN rides » par défaut).
 		balayage string
+		// interdit : fragment du plan qui doit être absent en plus du balayage (ex. tri temporaire).
+		interdit string
 	}{
 		"recherche UC2 paginée": {
 			requete: requeteRecherche + clauseCurseur + finRecherche,
@@ -54,8 +56,15 @@ func TestLesLecturesPubliquesUtilisentUnIndex(t *testing.T) {
 		"lecture du fil (UC14)": {
 			requete:  requeteParFil,
 			args:     []any{"t1", "alice", "bob", "bob", "alice"},
-			index:    "messages_thread",
+			index:    "messages_ride_order",
 			balayage: "SCAN messages",
+		},
+		"lecture paginée du fil (UC14)": {
+			requete:  requeteParFil + clauseAvantFil + finParFil,
+			args:     []any{"t1", "alice", "bob", "bob", "alice", "2026-12-01T08:00:00Z", "2026-12-01T08:00:00Z", "m1", 51},
+			index:    "messages_ride_order",
+			balayage: "SCAN messages",
+			interdit: "USE TEMP B-TREE",
 		},
 	}
 
@@ -88,6 +97,9 @@ func TestLesLecturesPubliquesUtilisentUnIndex(t *testing.T) {
 			if strings.Contains(explication, balayage) {
 				t.Fatalf("la requête fait un %s au lieu d'utiliser l'index %s : %s", balayage, cas.index, explication)
 			}
+			if cas.interdit != "" && strings.Contains(explication, cas.interdit) {
+				t.Fatalf("la requête contient %q malgré l'index %s : %s", cas.interdit, cas.index, explication)
+			}
 			if !strings.Contains(explication, cas.index) {
 				t.Fatalf("l'index %s n'apparaît pas dans le plan : %s", cas.index, explication)
 			}
@@ -108,7 +120,7 @@ func TestLesIndexSurviventALaReapplicationDuSchema(t *testing.T) {
 		if err := AppliquerSchema(ctx, db); err != nil {
 			t.Fatalf("application du schéma (tour %d) : %v", tour, err)
 		}
-		for _, index := range []string{"rides_search", "rides_driver", "bookings_passenger", "messages_thread", "messages_thread_inverse"} {
+		for _, index := range []string{"rides_search", "rides_driver", "bookings_passenger", "messages_thread", "messages_thread_inverse", "messages_ride_order"} {
 			var nom string
 			err := db.QueryRowContext(ctx,
 				`SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?`, index).Scan(&nom)
