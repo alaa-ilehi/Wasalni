@@ -26,6 +26,7 @@ Un adaptateur HTTP, écrit avec la bibliothèque standard (`net/http`, `encoding
 | `NotifierFinTrajet` | `ride_completed` | `ride`, `driver` |
 | `NotifierModificationTrajet` | `ride_modified` | `ride`, `driver` |
 | `NotifierSuppressionTrajet` | `ride_deleted` | `ride`, `driver` |
+| `NotifierMessage` | `message_received` | `message`, `ride`, `sender`, `recipient` |
 
 ```json
 {"event":"reservation_accepted","reservation":"r1","ride":"t1","passenger":"alice"}
@@ -51,7 +52,7 @@ webhook Slack ou Discord via un relais qui traduit le corps.
 - Une cible lente ajoute au plus 5 s à la requête qui a déclenché l'événement ; c'est le prix d'un envoi synchrone, et il
   reste borné. Une file d'attente persistante serait la réponse si l'envoi devait survivre à un redémarrage.
 - Aucun réessai : un événement raté est perdu au-delà de la ligne de journal. C'est cohérent avec « au mieux ».
-- Le corps est un contrat public minimal (cinq noms d'événements, des identifiants) : un changement de nom d'événement
+- Le corps est un contrat public minimal (six noms d'événements, des identifiants) : un changement de nom d'événement
   demanderait de prévenir les destinataires.
 
 ## Alternatives écartées

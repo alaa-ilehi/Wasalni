@@ -3,24 +3,32 @@ package application
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/alaa-ilehi/wasalni/internal/domain"
 )
+
+// NotificateurMessage est le port de notification best-effort de UC12 : le destinataire est prévenu.
+type NotificateurMessage interface {
+	NotifierMessage(ctx context.Context, message domain.Message) error
+}
 
 // EnvoyerMessage : UC14, une partie du fil écrit un message sur un trajet.
 type EnvoyerMessage struct {
 	trajets      domain.TrajetRepository
 	reservations domain.ReservationRepository
 	messages     domain.MessageRepository
+	notificateur NotificateurMessage
 }
 
 func NouveauEnvoyerMessage(
 	trajets domain.TrajetRepository,
 	reservations domain.ReservationRepository,
 	messages domain.MessageRepository,
+	notificateur NotificateurMessage,
 ) EnvoyerMessage {
-	return EnvoyerMessage{trajets: trajets, reservations: reservations, messages: messages}
+	return EnvoyerMessage{trajets: trajets, reservations: reservations, messages: messages, notificateur: notificateur}
 }
 
 // Executer valide le contenu, vérifie que le trajet existe, puis que l'expéditeur peut écrire au
@@ -50,7 +58,20 @@ func (uc EnvoyerMessage) Executer(
 	if err := uc.autoriser(ctx, trajet, message); err != nil {
 		return domain.Message{}, err
 	}
-	return uc.messages.Enregistrer(ctx, message)
+	enregistre, err := uc.messages.Enregistrer(ctx, message)
+	if err != nil {
+		return domain.Message{}, err
+	}
+	// La notification part après l'écriture et ne peut pas la perdre (ADR 0007) ; elle survit à
+	// l'annulation de la requête du client, et reste bornée par le délai du client d'envoi.
+	if uc.notificateur != nil {
+		if err := uc.notificateur.NotifierMessage(context.WithoutCancel(ctx), enregistre); err != nil {
+			slog.Warn("notification de message échouée",
+				"message", enregistre.Identifiant, "trajet", enregistre.Trajet,
+				"destinataire", enregistre.Destinataire, "erreur", err)
+		}
+	}
+	return enregistre, nil
 }
 
 // autoriser applique la règle du fil : les deux parties sont le conducteur et un passager du trajet.

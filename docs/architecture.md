@@ -118,6 +118,7 @@ Identité : `Routes` → `identite` (`internal/api/identite.go`), qui lit `Autho
 | `domain.ReservationRepository` | `internal/domain/ports.go` | `Reserver(ctx, Reservation) (Reservation, error)` ; échoue avec `ErrReservationDejaActive` si une réservation `ACTIVE` existe pour le couple (trajet, passager). `ParPassager(ctx, passager) ([]Reservation, error)` liste les réservations d'un passager, les deux états compris, de la plus récente à la plus ancienne ; `ParPassagerAvecTrajet(ctx, passager) ([]ReservationAvecTrajet, error)` fait la même lecture en joignant le trajet, en une seule requête, avec `Trajet` à `nil` quand il a été supprimé | `internal/infrastructure/sqlite/reservation_repository.go` |
 | `application.Notificateur` | `internal/application/reserver_place.go` | `NotifierReservation(ctx, Reservation) error`, au mieux (ADR 0007) | `internal/infrastructure/notifications/journal.go` |
 | `application.NotificateurFinTrajet` | `internal/application/terminer_trajet.go` | `NotifierFinTrajet(ctx, Trajet) error`, au mieux (ADR 0007) | `internal/infrastructure/notifications/journal.go` |
+| `application.NotificateurMessage` | `internal/application/envoyer_message.go` | `NotifierMessage(ctx, Message) error`, au mieux (ADR 0007), après l'écriture du message | `internal/infrastructure/notifications/journal.go` |
 | `domain.CredentialRepository` | `internal/domain/identite.go` | `Enregistrer(ctx, Credential) error` (un identifiant déjà inscrit rend `ErrIdentifiantDejaInscrit`), `ParIdentifiant(ctx, identifiant) (Credential, error)` (inconnu → `ErrIdentifiantsInvalides`) | `internal/infrastructure/sqlite/identite_repository.go` |
 | `domain.SessionRepository` | `internal/domain/identite.go` | `Creer(ctx, Session) error`, `ParJeton(ctx, jeton, maintenant) (Session, error)` (absent ou échu → `ErrSessionInvalide`, la ligne échue est supprimée), `Supprimer(ctx, jeton) error` | `internal/infrastructure/sqlite/identite_repository.go` |
 | `application.HacheurMotDePasse` | `internal/application/authentification.go` | `Hacher(motDePasse) (domain.Credential, error)` avec un sel neuf à chaque appel, `Verifier(motDePasse, Credential) bool` à temps constant | `passwords.Hacheur` (`internal/infrastructure/passwords/pbkdf2.go`), faux en mémoire dans les tests |
@@ -514,14 +515,14 @@ La table est unique : la fonction `statutHTTP` de `internal/api/http.go`. Le cor
   `internal/api/recherche_paginee_test.go` couvre les bornes de `limit` (`1` et `200` acceptés, `0`, `201`, `abc` et
   `-5` refusés), le parcours par curseur et le `400` d'un `after` abîmé.
 - **Tests des notifications** : `internal/infrastructure/notifications/journal_test.go` capture le journal sur un
-  `bytes.Buffer` et vérifie, pour chacune des cinq notifications, le niveau, le message et les attributs, plus le repli
+  `bytes.Buffer` et vérifie, pour chacune des six notifications, le niveau, le message et les attributs, plus le repli
   de `NouveauJournal(nil)` ; des assertions de conformité lient `Journal` et `Webhook` aux quatre ports, donc un port
   modifié casse la compilation.
 - **Test du budget de pixels** : `gerer_profil_test.go` vérifie qu'une photo refusée pour sa taille garde
   `application.ErrImageTropGrande` reconnaissable derrière `ErrPhotoInvalide` (emballage à deux `%w`), donc le client
   apprend que le refus vient de la taille et non d'un fichier illisible.
 - **Tests du webhook** : `webhook_test.go` capture chaque `POST` sur un récepteur `httptest` (méthode, `Content-Type`,
-  corps JSON exact pour les cinq événements), vérifie qu'un `500` et une cible injoignable rendent une erreur, et qu'une
+  corps JSON exact pour les six événements), vérifie qu'un `500` et une cible injoignable rendent une erreur, et qu'une
   cible qui ne répond pas échoue au délai du client au lieu de bloquer.
 - **Commandes** : `go build ./...`, `go vet ./...`, `gofmt -l .` (échec si la liste n'est pas vide) et `go test -race ./...` — c'est exactement ce que la CI exécute, dans cet ordre. Le job dure environ 1 min 40 s sur `main` : la compilation instrumentée (~50 s) et les tests `photos` (~20 s, encodage WebP sans perte sous `-race`) en font l'essentiel.
 
@@ -563,7 +564,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X DELETE -H "Authorization: Bearer $JE
 | UC3 | `ReserverPlace` (`internal/application/reserver_place.go`) | `TrajetRepository`, `ReservationRepository`, `Notificateur` | implémenté : décrément atomique des places et clé étrangère (ADR 0004) |
 | UC6 | `EvaluerParticipant` (`internal/application/evaluer_participant.go`) | `TrajetRepository`, `ReservationRepository`, `EvaluationRepository` | implémenté : `POST /rides/{id}/ratings`, une note par couple, moyenne lue par UC7 (ADR 0010) |
 | UC11 | `TerminerTrajet` (`internal/application/terminer_trajet.go`) | `TrajetFinRepository`, `NotificateurFinTrajet` | implémenté : `POST /rides/{id}/complete`, transition unique `PUBLISHED` → `COMPLETED` |
-| UC12 | `Notificateur` → `notifications.Webhook` (`notifications.Journal` en repli) | `POST` JSON vers `WASALNI_NOTIFICATION_URL` | implémenté : cinq événements livrés au mieux après commit, 5 s de délai au plus (ADR 0007, ADR 0013) |
+| UC12 | `Notificateur` → `notifications.Webhook` (`notifications.Journal` en repli) | `POST` JSON vers `WASALNI_NOTIFICATION_URL` | implémenté : six événements livrés au mieux après commit, 5 s de délai au plus (ADR 0007, ADR 0013) |
 | UC5 | `AnnulerReservation` (`internal/application/annuler_reservation.go`) | `ReservationRepository`, `Horloge`, `NotificateurAnnulation` | implémenté : `DELETE /bookings/{id}`, annulation et place rendue atomiquement |
 | UC9 | `GererTrajet` (`internal/application/gerer_trajet.go`) | `TrajetGestionRepository` | implémenté : modification et suppression logique, réservations annulées en transaction |
 | UC10 | `MesTrajets` et `MesReservations` (`internal/application/mes_trajets.go`) | `TrajetRepository` (`ParConducteur`), `ReservationRepository` (`ParPassagerAvecTrajet`, une requête jointe par appel) | implémenté : `GET /me/rides` et `GET /me/bookings`, filtrés sur l'identité de la session (`401` sans jeton) |

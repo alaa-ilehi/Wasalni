@@ -18,11 +18,13 @@ var (
 	_ application.NotificateurAnnulation    = (*notifications.Journal)(nil)
 	_ application.NotificateurGestionTrajet = (*notifications.Journal)(nil)
 	_ application.NotificateurFinTrajet     = (*notifications.Journal)(nil)
+	_ application.NotificateurMessage       = (*notifications.Journal)(nil)
 
 	_ application.Notificateur              = (*notifications.Webhook)(nil)
 	_ application.NotificateurAnnulation    = (*notifications.Webhook)(nil)
 	_ application.NotificateurGestionTrajet = (*notifications.Webhook)(nil)
 	_ application.NotificateurFinTrajet     = (*notifications.Webhook)(nil)
+	_ application.NotificateurMessage       = (*notifications.Webhook)(nil)
 )
 
 // journalDeTest : un journal bavard dans un tampon, pour relire ce qui a été inscrit.
@@ -45,6 +47,7 @@ func derniereLigne(t *testing.T, tampon *bytes.Buffer) map[string]any {
 func TestLeJournalInscritChaqueEvenement(t *testing.T) {
 	reservation := domain.Reservation{Identifiant: "r1", Trajet: "t1", Passager: "alice"}
 	trajet := domain.Trajet{Identifiant: "t1", Conducteur: "bob"}
+	message := domain.Message{Identifiant: "m1", Trajet: "t1", Expediteur: "alice", Destinataire: "bob"}
 
 	cas := map[string]struct {
 		appeler   func(*notifications.Journal) error
@@ -77,6 +80,11 @@ func TestLeJournalInscritChaqueEvenement(t *testing.T) {
 			appeler:   func(j *notifications.Journal) error { return j.NotifierSuppressionTrajet(context.Background(), trajet) },
 			message:   "trajet supprimé; notification aux passagers à transmettre par UC12",
 			attributs: map[string]string{"trajet": "t1", "conducteur": "bob"},
+		},
+		"message envoyé": {
+			appeler:   func(j *notifications.Journal) error { return j.NotifierMessage(context.Background(), message) },
+			message:   "message envoyé; notification au destinataire à transmettre par UC12",
+			attributs: map[string]string{"message": "m1", "trajet": "t1", "expediteur": "alice", "destinataire": "bob"},
 		},
 	}
 

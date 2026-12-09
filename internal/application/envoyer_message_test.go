@@ -47,10 +47,31 @@ func (m *messagesFaux) ParFil(_ context.Context, trajet, premier, second string,
 	return domain.PageMessages{Messages: append([]domain.Message{}, messages...)}, nil
 }
 
-func bancMessage() (application.EnvoyerMessage, *trajetsFaux, *reservationsFausses, *messagesFaux) {
-	trajets := &trajetsFaux{parID: map[string]domain.Trajet{
+// notificateurMessageFaux : port NotificateurMessage en mémoire.
+type notificateurMessageFaux struct {
+	notifies []domain.Message
+	appels   int
+	erreur   error
+}
+
+func (n *notificateurMessageFaux) NotifierMessage(_ context.Context, message domain.Message) error {
+	n.appels++
+	if n.erreur != nil {
+		return n.erreur
+	}
+	n.notifies = append(n.notifies, message)
+	return nil
+}
+
+// trajetsDuBanc : le trajet t1 conduit par alice, partagé par les bancs de test.
+func trajetsDuBanc() *trajetsFaux {
+	return &trajetsFaux{parID: map[string]domain.Trajet{
 		"t1": trajetPublie("t1", "alice"),
 	}}
+}
+
+func bancMessage() (application.EnvoyerMessage, *notificateurMessageFaux, *reservationsFausses, *messagesFaux) {
+	trajets := trajetsDuBanc()
 	reservations := &reservationsFausses{creees: []domain.Reservation{
 		{Trajet: "t1", Passager: "bob", Statut: domain.ReservationActive},
 	}}
@@ -58,7 +79,9 @@ func bancMessage() (application.EnvoyerMessage, *trajetsFaux, *reservationsFauss
 		couples: map[string]bool{},
 		fils:    map[string][]domain.Message{},
 	}
-	return application.NouveauEnvoyerMessage(trajets, reservations, messages), trajets, reservations, messages
+	notificateur := &notificateurMessageFaux{}
+	return application.NouveauEnvoyerMessage(trajets, reservations, messages, notificateur),
+		notificateur, reservations, messages
 }
 
 func TestEnvoyerMessagePassagerAuConducteur(t *testing.T) {
@@ -155,6 +178,36 @@ func TestEnvoyerMessageRefus(t *testing.T) {
 				t.Fatalf("erreur = %v, attendu %v", err, c.attendu)
 			}
 		})
+	}
+}
+
+func TestEnvoyerMessageNotifieLeDestinataire(t *testing.T) {
+	envoyer, notificateur, _, _ := bancMessage()
+
+	message, err := envoyer.Executer(context.Background(), "bob", "t1", "alice", "Bonjour")
+	if err != nil {
+		t.Fatalf("envoi : %v", err)
+	}
+	if len(notificateur.notifies) != 1 ||
+		notificateur.notifies[0].Identifiant != message.Identifiant ||
+		notificateur.notifies[0].Destinataire != "alice" {
+		t.Errorf("notifications = %+v", notificateur.notifies)
+	}
+}
+
+func TestEnvoyerMessageGardeLeMessageSiLaNotificationEchoue(t *testing.T) {
+	envoyer, notificateur, _, messages := bancMessage()
+	notificateur.erreur = errors.New("notification indisponible")
+
+	message, err := envoyer.Executer(context.Background(), "bob", "t1", "alice", "Bonjour")
+	if err != nil {
+		t.Fatalf("envoi : %v, la notification ne doit pas annuler l'écriture", err)
+	}
+	if message.Identifiant != "msg-1" || len(messages.enregistres) != 1 {
+		t.Errorf("message = %+v, enregistrés = %d", message, len(messages.enregistres))
+	}
+	if notificateur.appels != 1 {
+		t.Errorf("appels de notification = %d, attendu 1", notificateur.appels)
 	}
 }
 
