@@ -45,3 +45,22 @@ func (m Message) Valider() error {
 	}
 	return nil
 }
+
+// Bornes de pagination d'un fil : taille de page par défaut et plafond accepté.
+const (
+	LimiteFilParDefaut = 50
+	LimiteFilMax       = 200
+)
+
+// CriteresFil : la page demandée sur un fil. Avant est le curseur opaque d'une page précédente.
+type CriteresFil struct {
+	Limite int
+	Avant  string
+}
+
+// PageMessages : une page du fil, du plus ancien au plus récent, et le curseur de la page suivante
+// (vide quand il n'y a rien de plus ancien).
+type PageMessages struct {
+	Messages       []Message
+	CurseurSuivant string
+}

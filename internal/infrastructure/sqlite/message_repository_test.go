@@ -104,19 +104,20 @@ VALUES (?, ?, ?, ?, ?, ?)`, message.id, message.ride, message.sender, message.re
 		}
 	}
 
-	fil, err := depot.ParFil(ctx, "t1", "alice", "bob")
+	page, err := depot.ParFil(ctx, "t1", "alice", "bob", domain.CriteresFil{})
 	if err != nil {
 		t.Fatalf("lecture du fil : %v", err)
 	}
+	fil := page.Messages
 	if len(fil) != 2 || fil[0].Identifiant != "m1" || fil[1].Identifiant != "m2" {
 		t.Fatalf("fil = %+v, attendu m1 puis m2", fil)
 	}
 
-	vide, err := depot.ParFil(ctx, "t1", "alice", "carol")
+	vide, err := depot.ParFil(ctx, "t1", "alice", "carol", domain.CriteresFil{})
 	if err != nil {
 		t.Fatalf("lecture d'un fil vide : %v", err)
 	}
-	if vide == nil || len(vide) != 0 {
-		t.Fatalf("fil vide = %#v, attendu une slice vide non-nil", vide)
+	if vide.Messages == nil || len(vide.Messages) != 0 {
+		t.Fatalf("fil vide = %#v, attendu une slice vide non-nil", vide.Messages)
 	}
 }
